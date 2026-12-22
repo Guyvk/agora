@@ -25,7 +25,8 @@ function taskAction (fn, { change = false } = {}) {
     try {
       return await fn(req, res, userId)
     } catch (err) {
-      if (err instanceof Tasks.TaskError) return res.status(err.status).send({ error: err.message })
+      // err.data: more for the page, for example who answered an action point first
+      if (err instanceof Tasks.TaskError) return res.status(err.status).send({ error: err.message, ...(err.data || {}) })
       // Anything else is a bug: answer with a 500 instead of leaving the request hanging
       return res.serverError(err)
     }
@@ -89,6 +90,26 @@ module.exports = {
   suggestionsMine: taskAction(async (req, res, userId) => {
     res.ok({ suggestions: await Suggestions.mine(userId) })
   }),
+
+  suggestionsCount: taskAction(async (req, res, userId) => {
+    res.ok({ count: await Suggestions.mineCount(userId) })
+  }),
+
+  meetingState: taskAction(async (req, res, userId) => {
+    res.ok(await Suggestions.meetingState(userId, (req.query || {}).eventPostId))
+  }),
+
+  takeSuggestion: taskAction(async (req, res, userId) => {
+    res.ok(await Suggestions.take(userId, req.param('id')))
+  }, { change: true }),
+
+  dismissRest: taskAction(async (req, res, userId) => {
+    res.ok(await Suggestions.dismissRest(userId, body(req)))
+  }, { change: true }),
+
+  undoSuggestions: taskAction(async (req, res, userId) => {
+    res.ok(await Suggestions.undo(userId, body(req)))
+  }, { change: true }),
 
   openFromLastTime: taskAction(async (req, res, userId) => {
     res.ok(await Suggestions.openFromLastTime(userId, (req.query || {}).eventPostId))

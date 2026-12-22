@@ -279,16 +279,17 @@ module.exports = bookshelf.Model.extend({
       skip_link_preview: true
     })
 
+    // Agora: every action point becomes a suggested task. It never stops the minutes
+    // (createFromMinutes catches and logs its own errors). It comes before the session is
+    // closed, so the meeting's page never sees minutes whose action points are still coming.
+    if (minutes && minutes.actions && minutes.actions.length) {
+      await TaskSuggestions.createFromMinutes({ sessionId, minutesPostId: minutesPost.id, actions: minutes.actions, title, date })
+    }
+
     await session.save({
       status: MeetingSession.Status.CLOSED,
       minutes_post_id: minutesPost.id
     }, { patch: true })
-
-    // Agora: every action point becomes a suggested task. It never stops the minutes
-    // (createFromMinutes catches and logs its own errors).
-    if (minutes && minutes.actions && minutes.actions.length) {
-      await TaskSuggestions.createFromMinutes({ sessionId, minutesPostId: minutesPost.id, actions: minutes.actions, title, date })
-    }
 
     // The transcript and the minutes also go into each circle's library, with
     // their full text for search and AI. If that fails, the minutes still stand.
