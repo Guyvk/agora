@@ -139,10 +139,16 @@ async function checkFolder () {
       fail(`kDrive has no folder with number ${id}. Check OFFSITE_KDRIVE_FOLDER_ID (and AGORA_KDRIVE_ROOT_FOLDER_ID).`)
     }
   }
+  // Without a parent it cannot be told where a folder is, so then nothing is sent.
+  const parentOf = (item, id) => {
+    const parent = Number(item.parent_id)
+    if (!Number.isInteger(parent) || parent < 1) fail(`kDrive did not say which folder holds folder ${id}, so it cannot be checked that members cannot see the backups.`)
+    return parent
+  }
   const chain = async start => {
     const ids = [start]
     let item = await info(start)
-    for (let depth = 0; item.parent_id > 1; depth++) {
+    for (let depth = 0; parentOf(item, ids[ids.length - 1]) > 1; depth++) {
       if (depth >= 40) fail('the folders in kDrive are nested too deep to check.')
       ids.push(String(item.parent_id))
       if (String(item.parent_id) === circlesFolder) break
@@ -306,6 +312,16 @@ async function inventory (dir, prefix = '') {
 
 const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000)
 
+/** Stops early, and says so plainly, when the disk cannot hold what is about to be written. */
+function needSpace (dir, bytes, what) {
+  const disk = fs.statfsSync(dir)
+  const free = Number(disk.bavail) * Number(disk.bsize)
+  const mb = n => Math.ceil(n / 1e6)
+  if (free < bytes) fail(`not enough free disk space to ${what}: about ${mb(bytes)} MB is needed in ${dir}, ${mb(free)} MB is free. Free some space and try again.`)
+}
+
+const SPARE_BYTES = 20e6
+
 /* ----------------------------------------------------------------------- */
 /* upload                                                                   */
 /* ----------------------------------------------------------------------- */
@@ -349,7 +365,6 @@ async function upload (day) {
   const before = await backups()
   const base = await currentBase(day, before, work)
   const names = ['files.json', 'database.dump']
-  fs.copyFileSync(dump, path.join(stage, 'database.dump'))
   let what = 'database'
   for (const app of ['backend', 'web']) {
     const file = path.join(APP_DIR, `apps/${app}/.env`)
@@ -368,6 +383,12 @@ async function upload (day) {
     names.push(...changed.map(p => `uploads/${p}`))
     what += base ? `, ${changed.length} new or changed upload(s)` : `, all ${uploads.length} upload(s)`
   }
+
+  // A copy of the database, then the encrypted file holding it and the changed uploads.
+  const dumpBytes = fs.statSync(dump).size
+  const uploadBytes = uploads ? uploads.filter(f => changed.includes(f.p)).reduce((sum, f) => sum + f.s, 0) : 0
+  needSpace(work, 2 * dumpBytes + uploadBytes + SPARE_BYTES, 'make tonight\'s copy')
+  fs.copyFileSync(dump, path.join(stage, 'database.dump'))
 
   const now = new Date()
   const stamp = `${day}-${now.toISOString().slice(11, 19).replace(/:/g, '')}`
@@ -433,6 +454,11 @@ async function check () {
   const name = `agora-offsite-check-${Date.now()}.gpg`
   const stored = await store(`${plain}.gpg`, name)
   try {
+    // The clean-up and the nightly check go by the size in the folder's list, so that must be right too.
+    const listed = (await retry(() => Kdrive.listFolder(backupFolder))).find(f => String(f.id) === stored.id)
+    if (!listed || Number(listed.size) !== stored.size) {
+      fail(`kDrive's list of the folder does not show the right size for the test file (${listed ? listed.size : 'not listed'} instead of ${stored.size} bytes).`)
+    }
     await download({ ...stored, name }, `${plain}.back`)
     await decrypt(`${plain}.back`, `${plain}.out`)
     if (fs.readFileSync(`${plain}.out`, 'utf8') !== word) fail('wrote a test file but read back something else.')
@@ -461,6 +487,8 @@ async function fetch (target, day) {
     if (fs.existsSync(dir) && fs.readdirSync(dir).length) fail(`${dir} is not empty. Fetch into a new folder.`)
   }
   fs.mkdirSync(target, { recursive: true, mode: 0o700 })
+  // The downloaded file, the unpacked files and the restored copy are there side by side.
+  needSpace(target, 3 * (night.size + (base ? base.size : 0)) + SPARE_BYTES, 'fetch this copy')
   const work = temporaryDir(target)
   const open = async (item, dir) => {
     console.log(`Fetching ${item.name}`)

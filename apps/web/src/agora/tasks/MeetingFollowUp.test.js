@@ -67,6 +67,14 @@ describe('MeetingFollowUp', () => {
     expect(global.fetch.mock.calls.length).toEqual(asked)
   })
 
+  it('never says the minutes have not come while the meeting is still going on', async () => {
+    jest.useFakeTimers()
+    mockServer({ 'GET /suggestions/meeting': { state: 'open', sessionId: 5 } })
+    render(<MeetingFollowUp postId='20' />, wrap)
+    await tick(GIVE_UP_MS + 60000)
+    expect(screen.getByRole('status')).toHaveTextContent('The meeting has not ended yet.')
+  })
+
   it('keeps checking after a hiccup', async () => {
     jest.useFakeTimers()
     let calls = 0
@@ -168,6 +176,19 @@ describe('answering points', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Undo add all' }))
     await waitFor(() => expect(screen.queryByTestId('task-added')).toBeNull())
     expect(posted[1]).toEqual(['/suggestions/undo', { ids: [1, 2], what: 'decision' }])
+  })
+
+  it('shows a refused Undo on the quiet line too', async () => {
+    mockServer({
+      'GET /suggestions': minutes([point(1)]),
+      'POST /suggestions/1/accept': { suggestion: added(1), task: { id: 101 } },
+      'POST /suggestions/undo': { status: 409, body: { error: 'It is too late to undo this.' } }
+    })
+    render(<MinutesActionPoints postId='9' onMeetingPage minutesUrl='/post/9' />, wrap)
+    await userEvent.click(await screen.findByRole('button', { name: 'Add as task' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo adding Task 1' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('It is too late to undo this.')
+    expect(screen.getByTestId('points-answered')).toBeInTheDocument()
   })
 
   it('shows the second person who answered first', async () => {

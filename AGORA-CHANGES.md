@@ -377,4 +377,5 @@ New files: `apps/backend/lib/agora/loggedOut.js` (the list of addresses that wor
 - `apps/backend/config/http.js`: every request of someone who is not logged in is refused unless its address is on the list.
 - `apps/backend/api/graphql/makeSchema.js`: without a login there are no subscriptions, platform agreements, paid offerings, Stripe checkout, mobile app addresses or notification settings by token, and the only mutations are log in, log out, the sign-up email, the email code and the password reset. `register` (name and password) needs the login that the email code gives.
 - `apps/backend/api/controllers/CookieConsentController.js`: whose cookie choice is saved comes from the login, not from what the request says.
-- `apps/web/src/server/index.js`: pages are only given to logged-in people, except a short list; everyone else is sent to the login page.
+- `apps/web/src/server/index.js`: pages are only given to logged-in people, except a short list; everyone else is sent to the login page. When the login check itself fails (a restart), a small page says so and reloads. index.html is only given through that check.
+- `apps/web/src/routes/NonAuthLayoutRouter/NonAuthLayoutRouter.js`: the way back after logging in (`returnToUrl`) must be a path inside Agora (new file `apps/web/src/util/insidePath.js` and its test).

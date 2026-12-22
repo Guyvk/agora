@@ -102,10 +102,8 @@ async function createFromMinutes ({ sessionId, minutesPostId, actions, title, da
   try {
     const groupId = await groupOfPost(minutesPostId)
     if (!groupId) return { created: [] }
-    if (apply) {
-      const existing = await knex()('agora_task_suggestions').where({ minutes_post_id: minutesPostId }).first('id')
-      if (existing) return { created: [] }
-    }
+    const stored = async db => Boolean(await db('agora_task_suggestions').where({ minutes_post_id: minutesPostId }).first('id'))
+    if (apply && await stored(knex())) return { created: [] }
     const members = await presentMembers(sessionId, groupId)
     const guestNames = await guestNamesOf(sessionId)
     const projectIds = new Set((await openProjects(groupId, 500)).map(p => p.id))
@@ -127,7 +125,10 @@ async function createFromMinutes ({ sessionId, minutesPostId, actions, title, da
     if (!apply) return { created: planned }
 
     const now = new Date()
-    await knex().transaction(async trx => {
+    const added = await knex().transaction(async trx => {
+      // Safe to repeat: one store at a time per minutes post, and only the first one counts
+      await trx.raw('select pg_advisory_xact_lock(?, ?)', [20261223, Number(minutesPostId) % 2147483647])
+      if (await stored(trx)) return false
       for (const p of planned) {
         const [row] = await trx('agora_task_suggestions').insert({
           group_id: groupId,
@@ -147,7 +148,9 @@ async function createFromMinutes ({ sessionId, minutesPostId, actions, title, da
           await trx('agora_task_suggestion_people').insert(p.people.map(m => ({ suggestion_id: id, user_id: m.id, status: 'suggested' })))
         }
       }
+      return true
     })
+    if (!added) return { created: [] }
 
     // Tell each named person once, in the background
     const byPerson = {}
@@ -322,25 +325,24 @@ async function alreadyDecided (userId, id) {
 /**
  * Makes the task of one action point. The caller has checked who may do this.
  * The claim on the row comes first, so two people pressing at once make one task.
+ * Claim, task and the link between them are one transaction: all of it or nothing.
  */
 async function makeTask (userId, row, { title, dueDate, projectId, assigneeIds }) {
-  const now = new Date()
-  const claimed = await knex()('agora_task_suggestions').where({ id: row.id, status: 'open' })
-    .update({ status: 'accepted', decided_by_id: userId, decided_at: now, updated_at: now })
-  if (!claimed) throw await alreadyDecided(userId, row.id)
-  let task
-  try {
-    task = await Tasks.create(userId, { groupId: row.group_id, title, dueDate, projectId, assigneeIds },
-      { meetingSessionId: row.meeting_session_id, minutesPostId: row.minutes_post_id }, { notify: false })
-  } catch (err) {
-    await knex()('agora_task_suggestions').where({ id: row.id }).update({ status: 'open', decided_by_id: null, decided_at: null, updated_at: new Date() })
-    throw err
-  }
-  await knex()('agora_task_suggestions').where({ id: row.id }).update({ task_id: task.id })
-  // Only 'suggested' becomes 'accepted' (never a "not mine"), so that undo can put it back exactly
-  const ids = task.assignees.map(a => String(a.id))
-  await knex()('agora_task_suggestion_people').where({ suggestion_id: row.id, status: 'suggested' }).whereIn('user_id', ids).update({ status: 'accepted' })
-  return task
+  const prepared = await Tasks.prepare(userId, { groupId: row.group_id, title, dueDate, projectId, assigneeIds })
+  const taskId = await knex().transaction(async trx => {
+    const now = new Date()
+    const claimed = await trx('agora_task_suggestions').where({ id: row.id, status: 'open' })
+      .update({ status: 'accepted', decided_by_id: userId, decided_at: now, updated_at: now })
+    if (!claimed) return null
+    const id = await Tasks.insert(trx, userId, prepared, { meetingSessionId: row.meeting_session_id, minutesPostId: row.minutes_post_id })
+    await trx('agora_task_suggestions').where({ id: row.id }).update({ task_id: id })
+    // Only 'suggested' becomes 'accepted' (never a "not mine"), so that undo can put it back exactly
+    await trx('agora_task_suggestion_people').where({ suggestion_id: row.id, status: 'suggested' })
+      .whereIn('user_id', prepared.assignees).update({ status: 'accepted' })
+    return id
+  })
+  if (!taskId) throw await alreadyDecided(userId, row.id)
+  return Tasks.presentOne(userId, taskId)
 }
 
 /** The suggested project may have been closed since: then the task simply has no project. */
@@ -402,13 +404,24 @@ async function dismiss (userId, id) {
   return { suggestion: await presentOne(userId, row.id) }
 }
 
+/**
+ * Changes my own name on an action point, only while the point is open: the row of the point is
+ * locked, so nobody can answer it between the check and the change.
+ */
+async function changeMyName (userId, id, change) {
+  const changed = await knex().transaction(async trx => {
+    const current = await trx('agora_task_suggestions').where({ id }).forUpdate().first('status')
+    if (!current || current.status !== 'open') return null
+    return change(trx('agora_task_suggestion_people').where({ suggestion_id: id, user_id: userId }))
+  })
+  if (changed === null) throw await alreadyDecided(userId, id)
+  return changed
+}
+
 /** "Not mine": takes the person off the action point. Nobody left: it stays open for the host and stewards. */
 async function notMine (userId, id) {
   const row = await visibleRow(userId, id)
-  if (row.status !== 'open') throw await alreadyDecided(userId, row.id)
-  const changed = await knex()('agora_task_suggestion_people')
-    .where({ suggestion_id: row.id, user_id: userId }).whereNot('status', 'declined')
-    .update({ status: 'declined' })
+  const changed = await changeMyName(userId, row.id, q => q.whereNot('status', 'declined').update({ status: 'declined' }))
   if (!changed) throw new TaskError(400, 'You are not named on this action point.')
   return { suggestion: await presentOne(userId, row.id) }
 }
@@ -495,10 +508,7 @@ async function undoDecision (userId, row) {
 }
 
 async function undoNotMine (userId, row) {
-  if (row.status !== 'open') throw await alreadyDecided(userId, row.id)
-  const changed = await knex()('agora_task_suggestion_people')
-    .where({ suggestion_id: row.id, user_id: userId, status: 'declined' })
-    .update({ status: 'suggested' })
+  const changed = await changeMyName(userId, row.id, q => q.where({ status: 'declined' }).update({ status: 'suggested' }))
   if (!changed) throw new TaskError(409, 'There is nothing to undo.')
 }
 
@@ -535,7 +545,8 @@ async function undo (userId, { ids, what = 'decision' } = {}) {
 /** The newest meeting of these that has minutes people can still read, or null. */
 async function newestWithMinutes (sessions) {
   for (const s of sessions) {
-    if (!s.minutes_post_id) continue
+    // A meeting still 'closing' may have its post before its action points are stored
+    if (!s.minutes_post_id || s.status === 'closing') continue
     const post = await knex()('posts').where({ id: s.minutes_post_id, active: true }).first('id')
     if (post) return s
   }

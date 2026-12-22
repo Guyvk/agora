@@ -14,6 +14,7 @@ import AgoraTasksController from '../../../api/controllers/AgoraTasksController'
 import Suggestions from '../../../lib/agora/taskSuggestions'
 import TaskNotify from '../../../lib/agora/taskNotify'
 import TaskMail from '../../../lib/agora/taskMail'
+import Tasks from '../../../lib/agora/tasks'
 const rootPath = require('root-path')
 const setup = require(rootPath('test/setup'))
 const factories = require(rootPath('test/setup/factories'))
@@ -285,6 +286,91 @@ describe('Agora action points after a meeting', () => {
       await notMine(m.point('C2').id, mariam.id)
       expect(await countFor(mariam.id)).to.equal(0)
       expect((await call('suggestionsCount', {})).statusCode).to.equal(403)
+    })
+  })
+
+  describe('all of it or nothing', () => {
+    it('leaves the point open and makes no task when linking them fails', async () => {
+      const m = await meeting([{ who: ['Mariam'], what: 'Half done' }])
+      const insert = Tasks.insert
+      Tasks.insert = async (...args) => { await insert(...args); throw new Error('the database went away') }
+      try {
+        expect((await accept(m.point('Half done').id, mariam.id)).statusCode).to.equal(500)
+      } finally {
+        Tasks.insert = insert
+      }
+      expect((await listFor(m.minutesPost.id))[0]).to.deep.equal(m.point('Half done'))
+      expect(await count('agora_tasks', { source_minutes_post_id: m.minutesPost.id })).to.equal(0)
+    })
+
+    it('never changes a name on a point that was just answered', async () => {
+      const m = await meeting([{ who: ['Mariam', 'Zenab'], what: 'Race' }])
+      const id = m.point('Race').id
+      await Promise.all([accept(id, hana.id), notMine(id, zenab.id)])
+      const task = await knex()('agora_tasks').where({ source_minutes_post_id: m.minutesPost.id }).first()
+      const zenabs = await knex()('agora_task_suggestion_people').where({ suggestion_id: id, user_id: zenab.id }).first()
+      const onTask = await count('agora_task_assignees', { task_id: task.id, user_id: zenab.id })
+      // either "not mine" came first and Zenab is not on the task, or it was too late and changed nothing
+      if (zenabs.status === 'declined') expect((await listFor(m.minutesPost.id))[0].status).to.equal('accepted')
+      else expect(onTask).to.equal(1)
+      expect((await notMine(id, mariam.id)).statusCode).to.equal(409)
+      await dismiss((await meeting([{ who: ['Zenab'], what: 'Closed' }])).point('Closed').id, zenab.id)
+      expect((await undo([id], zenab.id, 'not-mine')).statusCode).to.equal(409)
+    })
+  })
+
+  describe('a minutes job that is tried again', () => {
+    it('posts the minutes once and stores the points once', async () => {
+      const event = await makePost('Meeting', 'event')
+      const sessionId = await addSession(event.id, { status: 'closing' })
+      await knex()('meeting_participants').insert({ session_id: sessionId, user_id: mariam.id, joined_at: new Date() })
+      await knex()('meeting_segments').insert({ session_id: sessionId, user_id: mariam.id, status: 'done', text: 'I will book the room', spoken_at: new Date(), created_at: new Date() })
+      const real = { summarise: MeetingMinutes.summarise, configured: MeetingMinutes.isConfigured, save: MeetingSession.prototype.save }
+      MeetingMinutes.isConfigured = () => true
+      MeetingMinutes.summarise = async () => ({ summary: 'S', decisions: [], topics: [], open_questions: [], actions: [{ who: ['Mariam'], what: 'Book the room' }] })
+      // the job dies after the post and the points were stored, when the session is being closed
+      MeetingSession.prototype.save = function (attrs, ...rest) {
+        if (attrs && attrs.status === 'closed') return Promise.reject(new Error('the worker stopped'))
+        return real.save.call(this, attrs, ...rest)
+      }
+      const minutesPosts = () => knex()('posts').join('groups_posts', 'groups_posts.post_id', 'posts.id')
+        .where('posts.name', 'like', 'Minutes: Meeting (%').where('groups_posts.group_id', circle.id).pluck('posts.id')
+      try {
+        const before = (await minutesPosts()).length
+        const failed = await MeetingSession.finalize({ sessionId }).then(() => null, err => err)
+        expect(failed && failed.message).to.equal('the worker stopped')
+        expect((await knex()('meeting_sessions').where({ id: sessionId }).first()).status).to.equal('closing')
+        expect((await state(event.id, hana.id)).body.state).to.equal('writing')
+        MeetingSession.prototype.save = real.save
+        await MeetingSession.finalize({ sessionId })
+        expect((await minutesPosts()).length).to.equal(before + 1)
+        const session = await knex()('meeting_sessions').where({ id: sessionId }).first()
+        expect(session.status).to.equal('closed')
+        expect(await count('agora_task_suggestions', { minutes_post_id: session.minutes_post_id })).to.equal(1)
+      } finally {
+        MeetingMinutes.summarise = real.summarise
+        MeetingMinutes.isConfigured = real.configured
+        MeetingSession.prototype.save = real.save
+      }
+    })
+
+    it('tells the people named once, even when the points are stored twice at the same moment', async () => {
+      const event = await makePost('Meeting', 'event')
+      const minutesPost = await makePost('Minutes', 'discussion')
+      const sessionId = await addSession(event.id, { minutes_post_id: minutesPost.id })
+      await knex()('meeting_participants').insert({ session_id: sessionId, user_id: mariam.id, joined_at: new Date() })
+      const suggested = TaskNotify.suggested
+      const told = []
+      TaskNotify.suggested = what => told.push(what)
+      try {
+        const store = () => Suggestions.createFromMinutes({ sessionId, minutesPostId: minutesPost.id, actions: [{ who: ['Mariam'], what: 'Once' }] })
+        await Promise.all([store(), store()])
+        await store()
+      } finally {
+        TaskNotify.suggested = suggested
+      }
+      expect(told).to.have.length(1)
+      expect(await count('agora_task_suggestions', { minutes_post_id: minutesPost.id })).to.equal(1)
     })
   })
 

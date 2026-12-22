@@ -224,7 +224,9 @@ function noteForPage (note, { userId = null, guestId = null, manage = false } = 
     at: note.at,
     colour: colourOf(note),
     mine,
-    canEdit: mine || manage,
+    // Only your own words can be changed. The host and stewards may also remove a note.
+    canEdit: mine,
+    canRemove: mine || manage,
     // Only on your own notes: lets your page recognise a note it sent but never heard back about.
     ...(mine ? { clientKey: note.clientKey } : {})
   }
@@ -297,7 +299,7 @@ async function changeNote ({ session, reader, op, itemId, clientKey, text, versi
           existing = await same()
         }
       }
-      if (existing.deleted_at) return fail(410, 'This note was removed.')
+      if (existing.deleted_at) return fail(410, 'This note was removed.', { removed: true })
       return { note: await answer(existing.id) }
     }
   }
@@ -309,7 +311,8 @@ async function changeNote ({ session, reader, op, itemId, clientKey, text, versi
   if (!mine && !manage) return fail(403, 'You can only change your own notes.')
 
   if (op === 'update') {
-    if (row.deleted_at) return fail(410, 'This note was removed.')
+    if (!mine) return fail(403, 'You can only change your own notes.')
+    if (row.deleted_at) return fail(410, 'This note was removed.', { removed: true })
     const clean = cleanText(text)
     const changed = await table()
       .where({ id: row.id, version: Number(version) || 0 })
@@ -317,7 +320,7 @@ async function changeNote ({ session, reader, op, itemId, clientKey, text, versi
       .update({ text: clean, version: knex().raw('version + 1'), updated_at: now })
     if (!changed) {
       const current = await answer(row.id)
-      if (!current) return fail(410, 'This note was removed.')
+      if (!current) return fail(410, 'This note was removed.', { removed: true })
       if (current.text !== clean) return fail(409, 'Someone else changed this note.', { note: current })
       return { note: current } // our own change, sent twice
     }
@@ -359,7 +362,7 @@ async function notesOfMyMeetings (postId, userId) {
   const meetings = []
   for (const s of sessions) {
     const notes = (await listNotes(s.id)).map(n => {
-      const { clientKey, canEdit, version, ...shown } = noteForPage(n, { userId })
+      const { clientKey, canEdit, canRemove, version, ...shown } = noteForPage(n, { userId })
       return shown
     })
     if (notes.length) meetings.push({ sessionId: String(s.id), startedAt: s.started_at, notes })

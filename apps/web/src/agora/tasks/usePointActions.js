@@ -59,7 +59,11 @@ export default function usePointActions ({ onSuggestions, onTask, onTaskGone } =
       const res = await tasksApi('/suggestions/undo', { ids: u.ids, what: u.what })
       apply(res.suggestions)
       if (res.error) setError(res.error)
-      else if (onTaskGone && u.taskIds) onTaskGone(u.taskIds)
+      // When only some could be undone, only their tasks are gone
+      if (onTaskGone && u.taskIds) {
+        const undone = new Set(res.suggestions.map(s => s.id))
+        onTaskGone(u.taskIds.filter((_, i) => undone.has(u.ids[i])))
+      }
     })
   }
 

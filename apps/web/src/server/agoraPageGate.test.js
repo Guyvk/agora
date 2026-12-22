@@ -1,6 +1,6 @@
 // Agora: nothing can be seen without logging in, so the web server only gives
 // the app to logged-out visitors at a short list of page addresses.
-import agoraPageGate, { isLoggedOutPage } from './agoraPageGate.js'
+import agoraPageGate, { isIndexHtml, isLoggedOutPage } from './agoraPageGate.js'
 
 jest.mock('node-fetch', () => jest.fn())
 
@@ -23,6 +23,14 @@ async function visit (url, { method = 'GET', cookie, fetchImpl = answers(null) }
 }
 
 describe('Agora page gate', () => {
+  // the name of the login cookie, whatever the settings of this computer say
+  const cookieName = process.env.HYLO_COOKIE_NAME
+  beforeAll(() => { process.env.HYLO_COOKIE_NAME = 'any' })
+  afterAll(() => {
+    if (cookieName === undefined) delete process.env.HYLO_COOKIE_NAME
+    else process.env.HYLO_COOKIE_NAME = cookieName
+  })
+
   it.each([
     '/login', '/login?returnToUrl=%2Fgroups%2Fx', '/signup', '/signup/', '/signup/verify-email?email=a%40b.test&token=t',
     '/signup/finish', '/reset-password', '/terms', '/privacy', '/oauth/login/abc',
@@ -56,12 +64,59 @@ describe('Agora page gate', () => {
     expect(fetchImpl.mock.calls[0][1].headers.Cookie).toEqual('any=cookie')
   })
 
-  it('counts an old cookie, or a server that does not answer, as not logged in', async () => {
+  it('counts an old cookie as not logged in', async () => {
     const old = await visit('/groups/7bp', { cookie: 'any=old' })
     expect(old.next).not.toHaveBeenCalled()
-    const down = await visit('/groups/7bp', { cookie: 'any=cookie', fetchImpl: jest.fn(async () => { throw new Error('down') }) })
-    expect(down.next).not.toHaveBeenCalled()
-    expect(down.res.redirect).toHaveBeenCalled()
+    expect(old.res.redirect).toHaveBeenCalled()
+  })
+
+  it.each([
+    ['does not answer', jest.fn(async () => { throw new Error('down') })],
+    ['answers with an error', jest.fn(async () => ({ ok: false, status: 502, json: async () => ({}) }))],
+    ['answers with something else', jest.fn(async () => ({ json: async () => { throw new Error('not JSON') } }))],
+    ['could not answer the question', jest.fn(async () => ({ json: async () => ({ errors: [{ message: 'database' }] }) }))]
+  ])('says Agora is restarting when the server %s', async (name, fetchImpl) => {
+    const { res, next } = await visit('/groups/7bp', { cookie: 'any=cookie', fetchImpl })
+    expect(next).not.toHaveBeenCalled()
+    expect(res.redirect).not.toHaveBeenCalled()
+    expect(res.statusCode).toEqual(503)
+    expect(res.send.mock.calls[0][0]).toContain('Agora is restarting, this page reloads by itself')
+    expect(res.send.mock.calls[0][0]).toContain('http-equiv="refresh"')
+  })
+
+  it('gives up on a login check that takes too long', async () => {
+    const res = response()
+    const next = jest.fn()
+    const fetchImpl = jest.fn(() => new Promise(() => {}))
+    await agoraPageGate({ method: 'GET', url: '/groups/7bp', headers: { cookie: 'any=cookie' } }, res, next, { fetchImpl, timeoutMs: 10 })
+    expect(res.statusCode).toEqual(503)
+    expect(fetchImpl.mock.calls[0][1].signal.aborted).toEqual(true)
+  })
+
+  it('asks only when the session cookie is there', async () => {
+    const before = process.env.HYLO_COOKIE_NAME
+    process.env.HYLO_COOKIE_NAME = 'agora-session'
+    try {
+      const other = await visit('/groups/7bp', { cookie: 'theme=dark; not-agora-session=1' })
+      expect(other.fetchImpl).not.toHaveBeenCalled()
+      expect(other.res.redirect).toHaveBeenCalled()
+      const mine = await visit('/groups/7bp', { cookie: 'theme=dark; agora-session=s%3Aabc' })
+      expect(mine.fetchImpl).toHaveBeenCalled()
+    } finally {
+      if (before === undefined) delete process.env.HYLO_COOKIE_NAME
+      else process.env.HYLO_COOKIE_NAME = before
+    }
+  })
+
+  it.each([
+    '/index.html', '//index.html', '///index.html', '/%69ndex.html', '/index%2Ehtml', '/%2Findex.html', '/%2e/index.html',
+    '/assets/..%2Findex.html', '/assets/%2e%2e/index.html', '/index.html/', '/..%5Cindex.html', '/INDEX.html', '/index.html?x=1'
+  ])('knows %s is index.html', url => {
+    expect(isIndexHtml(url)).toEqual(true)
+  })
+
+  it('leaves other files alone', () => {
+    for (const url of ['/assets/index.js', '/index.htm', '/help/index.html', '/%E0%A4%A', '/']) expect(isIndexHtml(url)).toEqual(false)
   })
 
   it('answers anything but reading with 401', async () => {

@@ -52,6 +52,7 @@ export default function MinutesActionPoints ({ postId, onMeetingPage = false, mi
           </span>
           {readMinutes}
         </p>
+        {actions.error && <p role='alert' className='m-0 mt-1 text-sm text-destructive'>{actions.error}</p>}
         <UndoToasts items={actions.toasts} />
       </>
     )

@@ -797,6 +797,7 @@ function openTab(tab) {
   if (tab !== 'tabChat') $('chatError').hidden = true;
 }
 
+/* A broken notes panel must never stop the call, the recording or noticing the end. */
 function startPad() {
   const who = BOOT.guest ? 'guest:' + state.displayName : BOOT.me.id;
   pad = AgoraPad.mount({
@@ -820,6 +821,7 @@ async function showUnsent() {
   const unsent = pad ? pad.unsent() : [];
   $('unsentText').value = unsent.join('\n\n');
   $('unsentBox').hidden = !unsent.length;
+  if (unsent.length) pad.forgetStored(); // shown to copy, so not kept on this computer
   if (unsent.length) $('backSoon') && $('backSoon').remove();
 }
 
@@ -836,7 +838,7 @@ async function poll() {
     if (data.startedAt) state.startedAt = data.startedAt;
     addMessages(data.chat);
     showPeople(data.people);
-    if (pad) pad.update(data); // Agora: the agenda and the notes
+    try { if (pad) pad.update(data); } catch (e) { console.error('Agora: the agenda and notes did not update', e); } // Agora
     if (data.failing > 0 && data.status === 'open' && !state.failingShown) {
       state.failingShown = true;
       $('roomError').textContent = 'Speech to text is having trouble: some of what was said has not been turned into text. Carry on, and tell the person who runs Agora.';
@@ -1067,7 +1069,7 @@ async function join(withNotes) {
     $('leaveBtn').hidden = false;
     $('backLink').hidden = true;
     show('room');
-    startPad(); // Agora: the agenda and the notes
+    try { startPad(); } catch (e) { console.error('Agora: the agenda and notes did not start', e); } // Agora
 
     if (withNotes) {
       recorder = createRecorder({

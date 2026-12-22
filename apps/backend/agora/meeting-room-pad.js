@@ -21,6 +21,7 @@
     let flushing = null
     let saving = false
     let failed = false // the last try did not reach the server
+    let forgotten = false // the text was shown to copy: it is not kept in this browser any more
 
     try {
       const kept = JSON.parse((storage && storage.getItem(storageKey)) || '[]')
@@ -34,7 +35,7 @@
     function keep () {
       if (!storage) return
       try {
-        const unsent = drafts.filter(isDirty)
+        const unsent = (forgotten ? [] : drafts.filter(isDirty))
           .map(({ noteId, clientKey, text, saved, version, sent, conflict, gone }) => ({ noteId, clientKey, text, saved, version, sent, conflict, gone }))
         if (unsent.length) storage.setItem(storageKey, JSON.stringify(unsent))
         else storage.removeItem(storageKey)
@@ -71,6 +72,7 @@
 
     async function save (d) {
       const sentText = d.text
+      d.refused = null
       const wasAdd = !d.noteId
       d.sent = (d.sent || []).concat(sentText.trim()).slice(-5)
       keep()
@@ -90,7 +92,9 @@
           d.conflict = current
           return true
         }
-        if (e.status === 410 || (!wasAdd && (e.status === 403 || e.status === 404))) { failed = false; d.gone = true; return true }
+        // Only when the server says the note itself is gone. A closed guest link answers 403 or 410 too.
+        if ((e.data && e.data.removed) || (!wasAdd && e.status === 404)) { failed = false; d.gone = true; return true }
+        if (e.status === 403 || e.status === 410) d.refused = e.message || null
         failed = true
         d.error = e.message || null
         return false // no connection, too fast, or the meeting is over: keep it and try again later
@@ -169,6 +173,33 @@
         keep()
         onChange()
       },
+      /*
+       * The box for a new note changed. A note that was sent already is never taken away by
+       * emptying the box or by typing over all of it: it stays as it was, and what comes
+       * next is a new note. Returns the draft the box belongs to now.
+       */
+      compose (localId, text, replacedAll = false) {
+        const d = find(localId)
+        if (!d) return localId
+        const sent = d.sent || []
+        const last = d.saved || sent[sent.length - 1]
+        const emptied = !text.trim()
+        // Nothing of the old text at either end: it was typed or pasted over
+        const overwritten = !!d.text && d.text[0] !== text[0] && d.text.slice(-1) !== text.slice(-1)
+        if (!last || !(emptied || replacedAll || overwritten)) {
+          this.type(localId, text)
+          return localId
+        }
+        // Rubbed out bit by bit: keep what was saved. Otherwise keep what stood there.
+        if (emptied || last.startsWith(d.text)) d.text = last
+        d.done = true
+        const next = addDraft({ text })
+        keep()
+        return next.localId
+      },
+      /* The end screen shows the text to copy: take it out of this browser's storage. */
+      forgetStored () { forgotten = true; keep() },
+      refused: () => drafts.find(d => d.refused && isDirty(d))?.refused || null,
       /* Done typing. An emptied note keeps what it had: removing is a button of its own. */
       finish (localId) {
         const d = find(localId)
@@ -208,6 +239,20 @@
     }
   }
 
+  /* Unsent notes of other meetings, kept by this browser, are deleted when a meeting is joined. */
+  function forgetOtherSessions (storage, sessionId) {
+    if (!storage) return
+    try {
+      const old = []
+      for (let i = 0; i < storage.length; i++) {
+        const key = storage.key(i)
+        // agora-notes:<event>:<session>:<who>
+        if (key && key.startsWith('agora-notes:') && key.split(':')[2] !== String(sessionId)) old.push(key)
+      }
+      old.forEach(key => storage.removeItem(key))
+    } catch (e) { /* blocked storage */ }
+  }
+
   /* ---------- On the screen ---------- */
 
   const SAVE_AFTER = 1200 // this long after the last key
@@ -240,6 +285,7 @@
     const $ = id => document.getElementById(id)
     let storage = null
     try { storage = window.localStorage } catch (e) { /* blocked */ }
+    forgetOtherSessions(storage, sessionId)
     const elements = new Map() // key -> list item of a note
     let timer = null
     let composer = null
@@ -249,15 +295,7 @@
 
     function saveSoon () {
       clearTimeout(timer)
-      timer = setTimeout(() => { eraseEmptied(); sync.flush() }, SAVE_AFTER)
-    }
-
-    /* The note in the box was saved already and then erased: take it away for the others too. */
-    function eraseEmptied () {
-      const d = sync.get(composer)
-      if (!d || !d.noteId || d.text.trim()) return
-      sync.drop(composer)
-      api.note({ op: 'remove', itemId: d.noteId, sessionId }).catch(e => problem(e.message))
+      timer = setTimeout(() => sync.flush(), SAVE_AFTER)
     }
 
     function problem (message) {
@@ -304,7 +342,7 @@
       } else if (item.area) { item.area.remove(); item.area = null }
 
       const state = draft && draft.conflict ? 'conflict' : draft && draft.gone ? 'gone' : editing ? 'editing' : draft ? 'unsent' : 'saved'
-      const key = [state, note && note.canEdit, note && note.id, draft && draft.localId, draft && draft.conflict && draft.conflict.version].join('|')
+      const key = [state, note && note.canEdit, note && note.canRemove, note && note.id, draft && draft.localId, draft && draft.conflict && draft.conflict.version].join('|')
       if (item.toolsKey === key) return
       item.toolsKey = key
       item.tools.textContent = ''
@@ -322,10 +360,10 @@
         item.tools.append(button('Done', () => sync.finish(draft.localId), 'quiet'))
       } else if (state === 'unsent') {
         item.tools.append(el('span', 'warn', 'Not saved yet'), button('Change', () => { draft.done = false; draw() }, 'quiet'))
-      } else if (note.canEdit) {
-        item.tools.append(
-          button('Edit', () => { sync.edit(note.id); const it = elements.get('n' + note.id); if (it && it.area) it.area.focus() }, 'quiet'),
-          button('Remove', () => removeNote(note), 'quiet'))
+      } else {
+        // Your own words only you change. The host and stewards may remove anyone's note.
+        if (note.canEdit) item.tools.append(button('Edit', () => { sync.edit(note.id); const it = elements.get('n' + note.id); if (it && it.area) it.area.focus() }, 'quiet'))
+        if (note.canRemove) item.tools.append(button('Remove', () => removeNote(note), 'quiet'))
       }
     }
 
@@ -366,11 +404,24 @@
       $('notesEmpty').hidden = nodes.length > 0
 
       const state = sync.state()
-      $('saveState').textContent = state === 'saved' ? 'Saved' : state === 'saving' ? 'Saving...' : state === 'waiting' ? 'Not saved yet' : 'Not saved. Your text is kept and Agora keeps trying.'
+      const refused = state === 'unsaved' && sync.refused()
+      $('saveState').textContent = state === 'saved' ? 'Saved' : state === 'saving' ? 'Saving...' : state === 'waiting' ? 'Not saved yet' : refused ? 'Not saved. ' + refused : 'Not saved. Your text is kept and Agora keeps trying.'
       $('saveState').dataset.state = state
     }
 
-    $('noteText').addEventListener('input', () => { sync.type(composer, $('noteText').value); saveSoon() })
+    // Was everything in the box selected? Then what comes next replaces all of it.
+    let allSelected = false
+    $('noteText').addEventListener('beforeinput', () => {
+      const box = $('noteText')
+      allSelected = box.value !== '' && box.selectionStart === 0 && box.selectionEnd === box.value.length
+    })
+    $('noteText').addEventListener('input', () => {
+      const before = composer
+      composer = sync.compose(composer, $('noteText').value, allSelected)
+      allSelected = false
+      if (composer !== before) { draw(); sync.flush() }
+      saveSoon()
+    })
     function finishComposer () {
       if (!$('noteText').value.trim()) return
       const id = composer
@@ -468,10 +519,11 @@
       },
       /* Before leaving or ending: send what is there. */
       flush: () => sync.flush(),
-      unsent: () => sync.unsent()
+      unsent: () => sync.unsent(),
+      forgetStored: () => sync.forgetStored()
     }
   }
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = { createNotesSync }
+  if (typeof module !== 'undefined' && module.exports) module.exports = { createNotesSync, forgetOtherSessions }
   if (typeof window !== 'undefined') window.AgoraPad = { createNotesSync, mount }
 })()

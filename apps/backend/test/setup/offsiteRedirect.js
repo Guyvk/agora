@@ -17,3 +17,8 @@ if (port) {
     }, callback)
   }
 }
+
+// A pretend full disk
+if (process.env.AGORA_TEST_FREE_BYTES) {
+  require('fs').statfsSync = () => ({ bavail: Number(process.env.AGORA_TEST_FREE_BYTES), bsize: 1 })
+}

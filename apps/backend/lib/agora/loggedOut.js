@@ -62,6 +62,7 @@ export const ALLOWED = [
   ['POST', '/noo/meeting/:postId/guest/:token/segment'],
   ['GET', '/noo/meeting/:postId/guest/:token/status'],
   ['POST', '/noo/meeting/:postId/guest/:token/chat'],
+  ['POST', '/noo/meeting/:postId/guest/:token/notes'], // the guest's own typed notes
   ['GET', '/noo/meeting/:postId/guest/:token/summary'],
   ['POST', '/noo/meeting/:postId/guest/:token/end'],
   // A person's private calendar feed: the secret in the address is the key

@@ -65,6 +65,7 @@ const OPEN = [
   'POST /noo/meeting/:postId/guest/:token/segment',
   'GET /noo/meeting/:postId/guest/:token/status',
   'POST /noo/meeting/:postId/guest/:token/chat',
+  'POST /noo/meeting/:postId/guest/:token/notes',
   'GET /noo/meeting/:postId/guest/:token/summary',
   'POST /noo/meeting/:postId/guest/:token/end',
   'GET /noo/agora/calendar/:file',
@@ -333,6 +334,26 @@ describe('Agora: nothing without logging in', function () {
       // no speech service in the tests: the guest gets past every login check to that answer
       const sound = await ask('POST', `${url}/segment?sessionId=${guest.sessionId}`, { headers: { ...guestHeaders, 'Content-Type': 'audio/webm' }, body: 'sound' })
       expect([401, 403, 404, 'none']).to.not.include(sound.status)
+    })
+
+    it('a guest writes a note through the real gate with a valid link, not with a closed one', async () => {
+      const { secret } = await createLink({ post, userId: member.id })
+      const url = `/noo/meeting/${post.id}/guest/${secret}`
+      const headers = { 'x-agora': '1' }
+      expect((await ask('POST', `/noo/meeting/${post.id}/join`, { headers: { ...headers, Cookie: cookie }, body: { notes: true } })).status).to.equal(200)
+      const guest = JSON.parse((await ask('POST', `${url}/join`, { headers, body: { name: 'Nora Notes', notes: false } })).body)
+      const guestHeaders = { ...headers, 'x-agora-guest-id': String(guest.guestId), 'x-agora-guest-key': guest.guestKey }
+      const write = text => ask('POST', `${url}/notes`, { headers: guestHeaders, body: { op: 'add', text, clientKey: `key-${text.replace(/\W/g, '')}` } })
+
+      const made = await write('From a guest')
+      expect(made.status).to.equal(200)
+      expect(JSON.parse(made.body).note).to.include({ text: 'From a guest', mine: true })
+
+      await bookshelf.knex('meeting_guest_links').where({ post_id: post.id }).update({ revoked_at: new Date() })
+      const refusedNote = await write('After the link closed')
+      expect(refusedNote.status).to.equal(410)
+      const texts = await bookshelf.knex('agora_meeting_notes').pluck('text')
+      expect(texts).to.deep.equal(['From a guest'])
     })
 
     it('a private calendar feed', async () => {

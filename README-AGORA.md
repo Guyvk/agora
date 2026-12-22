@@ -145,7 +145,7 @@ Things to know:
 
 **Agenda.** A Meeting's page has an agenda: short points, each with optional minutes and an optional name. Everyone in the meeting's circle can add points, before and during the meeting, and tick them off. Whoever added a point, the host (who made the meeting or started it) and the circle's stewards can change, move and remove it, with Undo on the page. The meeting room has an Agenda tab for adding and ticking off; on a phone it is one line under the call that opens. The meeting's description is never touched.
 
-**Notes.** Next to the chat the room has a Notes tab. Everyone writes short notes, each saved by itself with its author's name and colour. You change your own; the host and stewards may change any. A change based on an older text is refused and both versions are shown. Text that could not be sent stays on the page and in the browser, and is sent when the connection is back. Notes are for the same people as the chat (members who joined that meeting, and its guests through a working link) and are not shown on phones. Afterwards they are on the meeting's page for the members who were there, and in the minutes post, under **Notes**, which everyone in the circle can read.
+**Notes.** Next to the chat the room has a Notes tab. Everyone writes short notes, each saved by itself with its author's name and colour. Everyone changes only their own notes; the host and stewards may remove anyone's note, but not change its words. Emptying the writing box never removes a saved note; only the Remove button does, with Undo. A change based on an older text is refused and both versions are shown. Text that could not be sent stays on the page and in the browser, and is sent when the connection is back. Notes are for the same people as the chat (members who joined that meeting, and its guests through a working link) and are not shown on phones. Afterwards they are on the meeting's page for the members who were there, and in the minutes post, under **Notes**, which everyone in the circle can read.
 
 The assistant gets the agenda and the notes as separate fenced blocks of raw material. A member's note that plainly records a decision or an action counts, unless the transcript says otherwise; guests' notes and the agenda alone never do. If no summary can be written, the notes are still in the post.
 
@@ -949,14 +949,14 @@ If a night's copy fails, the backup on the server is still complete and `sudo sy
 6. Continue with steps 5 to 10 of "Restoring onto a new server" below (stop Agora, put back the database, the uploads and the settings, start). Step 9 starts the nightly backup again.
 7. Remove the two lines of step 4 from the settings file again.
 
-**If only the password and the kDrive login are left** (no server, no script): open the backup folder in kDrive in your browser and download the newest file. If its name says `changes-<date>-<time>`, also download the `full` file with that date and time. On any computer with `gpg` (a Mac: `brew install gnupg`), for each file:
+**If only the password and the kDrive login are left** (no server, no script): open the backup folder in kDrive in your browser and download the newest file. If its name says `changes-<date>-<time>`, also download the `full` file with that date and time. On any computer with `gpg`, version 2.3 or newer (`gpg --version` shows it; older versions cannot open these files; a Mac: `brew install gnupg`), for each file:
 
 ```
 gpg --output night.tar --decrypt agora-offsite-....tar.gpg
 mkdir night && tar -xf night.tar -C night
 ```
 
-`gpg` asks for the password. You then have `database.dump` (from the newest file; restore it with `pg_restore`), `settings/` and `uploads/`. For a changes file, unpack the full file into one folder and the changes file into another, then copy the second `uploads/` over the first. `files.json` in the newest file lists exactly which uploads existed that night.
+`gpg` asks for the password. You then have `database.dump` (from the newest file; restore it with `pg_restore`), `settings/` and `uploads/`. For a changes file, unpack the full file into one folder and the changes file into another, then copy the second `uploads/` over the first. `files.json` in the newest file lists exactly which uploads existed that night: **leave out (delete) every upload that is not in that list**, because it was removed or renamed since the full file, and restoring it would bring back something a member deleted.
 
 ### Off-server backups in object storage (S3)
 

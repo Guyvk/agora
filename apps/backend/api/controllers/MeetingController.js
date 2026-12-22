@@ -47,7 +47,8 @@ async function statusPayload (post, session, userId) {
   if (!session) return { status: 'none', lines: [] }
 
   let minutesUrl = null
-  if (session.get('minutes_post_id')) {
+  // Agora: the post is noted just before the session is closed; link to it once it is closed
+  if (session.get('minutes_post_id') && session.get('status') === 'closed') {
     const group = post.relations.groups.first()
     minutesUrl = Frontend.Route.post({ id: session.get('minutes_post_id') }, group)
   }
@@ -359,7 +360,7 @@ module.exports = {
     if (!session) return
     const payload = await summary(session, post)
     const group = post.relations.groups.first()
-    payload.minutesUrl = session.get('minutes_post_id')
+    payload.minutesUrl = session.get('minutes_post_id') && session.get('status') === 'closed'
       ? Frontend.Route.post({ id: session.get('minutes_post_id') }, group)
       : null
     res.set('Cache-Control', 'no-store')

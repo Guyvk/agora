@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event'
 import { AllTheProviders, render, screen, waitFor, within } from 'util/testing/reactTestingLibraryExtended'
 import MinutesActionPoints from './MinutesActionPoints'
 import MinutesTasksForYou from './MinutesTasksForYou'
+import UndoToasts from './UndoToasts'
+import usePointActions from './usePointActions'
 import OpenTasksFromLastTime from './OpenTasksFromLastTime'
 import PostTaskBlocks from './PostTaskBlocks'
 
@@ -178,6 +180,29 @@ describe('From the minutes, for you', () => {
     await waitFor(() => expect(screen.getAllByTestId('action-point')).toHaveLength(2))
     expect(undone).toHaveBeenCalledWith({ ids: [1], what: 'decision' })
     expect(onRemoved).toHaveBeenCalledWith([60])
+  })
+
+  it('takes only the undone tasks off the list when Undo of Add all is partly refused', async () => {
+    const onRemoved = jest.fn()
+    mockServer({
+      'GET /suggestions?minutesPostId=9': { isMinutes: true, canAcceptAll: true, suggestions: [point(1), point(2)] },
+      'POST /suggestions/accept-all': { suggestions: [point(1, { status: 'accepted', taskId: 61 }), point(2, { status: 'accepted', taskId: 62 })], tasks: [{ id: 61 }, { id: 62 }] },
+      'POST /suggestions/undo': { suggestions: [point(2)], error: 'The task was changed in the meantime, so it stays.' }
+    })
+    // Add all is on the meeting and minutes box; the same hook passes the removed tasks on
+    const Box = () => {
+      const actions = usePointActions({ onTaskGone: onRemoved })
+      return (
+        <>
+          <button type='button' onClick={() => actions.addAll(9)}>Add all</button>
+          <UndoToasts items={actions.toasts} />
+        </>
+      )
+    }
+    render(<Box />, wrap)
+    await userEvent.click(screen.getByRole('button', { name: 'Add all' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo add all' }))
+    await waitFor(() => expect(onRemoved).toHaveBeenCalledWith([62]))
   })
 
   it('takes me off with Not mine, hides the section when the last one is gone, and can be undone', async () => {

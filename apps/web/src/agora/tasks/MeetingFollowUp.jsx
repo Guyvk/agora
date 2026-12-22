@@ -53,8 +53,9 @@ export default function MeetingFollowUp ({ postId }) {
 
   let line = null
   if (data.state === 'no-minutes') line = t('No minutes came for this meeting.')
-  else if (gaveUp) line = t('The minutes have not come yet. This page stopped checking. Reload it to look again.')
+  // A meeting still going on has no minutes to be late with, however long the page has looked
   else if (data.state === 'open') line = t('The meeting has not ended yet. The minutes are written when it ends.')
+  else if (gaveUp) line = t('The minutes have not come yet. This page stopped checking. Reload it to look again.')
   else line = t('The minutes are being written.')
 
   return (

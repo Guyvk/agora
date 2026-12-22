@@ -33,7 +33,7 @@ const daysAgo = n => {
 function pretendKdrive () {
   const state = {}
   state.reset = () => {
-    Object.assign(state, { next: 1000, calls: [], sessions: {}, trouble: null })
+    Object.assign(state, { next: 1000, calls: [], sessions: {}, trouble: null, listSize: undefined })
     state.files = {
       2: { name: 'Common documents', type: 'dir', parent: 1 },
       [CIRCLES]: { name: 'Agora', type: 'dir', parent: 2 },
@@ -46,6 +46,7 @@ function pretendKdrive () {
     const f = state.files[id]
     return { id: Number(id), name: f.name, type: f.type, parent_id: f.parent, status: f.status || 'ok', size: f.data ? f.data.length : undefined }
   }
+  const listed = id => ({ ...view(id), ...(state.listSize === undefined ? {} : { size: state.listSize }) })
   state.children = parent => Object.keys(state.files)
     .filter(id => state.files[id].parent === Number(parent) && state.files[id].status !== 'trashed')
   state.names = (parent = FOLDER) => state.children(parent).map(id => state.files[id].name).sort()
@@ -80,7 +81,7 @@ function pretendKdrive () {
       let m
       if (req.method === 'GET') {
         if ((m = url.pathname.match(/^\/3\/drive\/7\/files\/(\d+)$/)) && state.files[m[1]]) return ok(res, view(m[1]))
-        if ((m = url.pathname.match(/^\/3\/drive\/7\/files\/(\d+)\/files$/))) return ok(res, state.children(m[1]).map(view), { has_more: false })
+        if ((m = url.pathname.match(/^\/3\/drive\/7\/files\/(\d+)\/files$/))) return ok(res, state.children(m[1]).map(listed), { has_more: false })
         if ((m = url.pathname.match(/^\/3\/drive\/7\/files\/(\d+)\/name$/))) {
           const hit = state.children(m[1]).find(id => state.files[id].name === url.searchParams.get('name'))
           return hit ? ok(res, view(hit)) : refuse(res, 404, 'object_not_found')
@@ -168,6 +169,9 @@ describe('Agora: off-server backup to kDrive', function () {
     fs.writeFileSync(conf, Object.entries(all).map(([k, v]) => `${k}=${v}`).join('\n') + '\n')
   }
 
+  let extraEnv = {}
+  afterEach(() => { extraEnv = {} })
+
   function run (...args) {
     return new Promise(resolve => {
       const child = spawn('bash', [SCRIPT, ...args], {
@@ -180,7 +184,8 @@ describe('Agora: off-server backup to kDrive', function () {
           AGORA_OFFSITE_APP_DIR: appDir,
           AGORA_OFFSITE_RETRY_SECONDS: '0,0',
           AGORA_TEST_KDRIVE_PORT: String(kdrive.server.address().port),
-          NODE_OPTIONS: `--require ${PRELOAD}`
+          NODE_OPTIONS: `--require ${PRELOAD}`,
+          ...extraEnv
         }
       })
       let output = ''
@@ -307,6 +312,43 @@ describe('Agora: off-server backup to kDrive', function () {
   it('check writes, reads back and removes a test file', async () => {
     expect(await works('check')).to.contain('It works')
     expect(kdrive.names()).to.deep.equal([])
+  })
+
+  it('check fails when the folder list gives another size for the test file', async () => {
+    kdrive.listSize = 1
+    await fails(/does not show the right size for the test file/, 'check')
+    expect(kdrive.names()).to.deep.equal([])
+  })
+
+  it('refuses a file in which one byte was changed', async () => {
+    night(daysAgo(0), { 'a.txt': 'a' })
+    await works('upload', daysAgo(0))
+    const data = kdrive.files[kdrive.children(FOLDER)[0]].data
+    data[Math.floor(data.length / 2)] ^= 1
+    const out = path.join(tmp, 'restore')
+    await fails(/could not decrypt/, 'fetch', out)
+    expect(fs.readdirSync(out)).to.deep.equal([])
+  })
+
+  it('stops early, and says so, when there is not enough free disk space', async () => {
+    night(daysAgo(0), { 'a.txt': 'a' })
+    extraEnv = { AGORA_TEST_FREE_BYTES: '1000' }
+    await fails(/not enough free disk space to make tonight's copy/, 'upload', daysAgo(0))
+    expect(kdrive.names()).to.deep.equal([])
+    extraEnv = {}
+    await works('upload', daysAgo(0))
+    extraEnv = { AGORA_TEST_FREE_BYTES: '1000' }
+    const out = path.join(tmp, 'restore')
+    await fails(/not enough free disk space to fetch this copy/, 'fetch', out)
+    expect(fs.readdirSync(out)).to.deep.equal([])
+  })
+
+  it('refuses when kDrive does not say which folder holds the backup folder', async () => {
+    night(daysAgo(0), { 'a.txt': 'a' })
+    delete kdrive.files[FOLDER].parent
+    await fails(/did not say which folder holds folder 500/, 'upload', daysAgo(0))
+    await fails(/did not say which folder holds folder 500/, 'check')
+    expect(kdrive.calls.filter(c => !c.call.startsWith('GET'))).to.have.length(0)
   })
 
   it('refuses a wrong password, and leaves nothing half restored', async () => {

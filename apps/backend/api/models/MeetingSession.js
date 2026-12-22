@@ -256,7 +256,10 @@ module.exports = bookshelf.Model.extend({
       }
     }
 
-    const description = MeetingMinutes.renderHtml({ minutes, attendees, guests, lines, chat, notes, startedAt, error })
+    // Writing the minutes takes a while: notes saved in the meantime are in the post too
+    const { notes: latestNotes } = await forMinutes(session.get('post_id'), sessionId)
+
+    const description = MeetingMinutes.renderHtml({ minutes, attendees, guests, lines, chat, notes: latestNotes, startedAt, error })
 
     const assistant = await MeetingSession.assistantUser()
     const now = new Date()
@@ -274,14 +277,22 @@ module.exports = bookshelf.Model.extend({
       })
     }
 
-    const minutesPost = await createPost(assistant.id, {
-      name: `Minutes: ${title} (${date})`,
-      description,
-      type: Post.Type.DISCUSSION,
-      group_ids: groups.map(g => g.id),
-      topicNames: ['minutes'],
-      skip_link_preview: true
-    })
+    // Agora: a job that is tried again does not post the minutes a second time. The post is
+    // noted on the session as soon as it exists, while the session is still 'closing'.
+    let minutesPost = session.get('minutes_post_id')
+      ? await Post.where({ id: session.get('minutes_post_id') }).fetch()
+      : null
+    if (!minutesPost) {
+      minutesPost = await createPost(assistant.id, {
+        name: `Minutes: ${title} (${date})`,
+        description,
+        type: Post.Type.DISCUSSION,
+        group_ids: groups.map(g => g.id),
+        topicNames: ['minutes'],
+        skip_link_preview: true
+      })
+      await session.save({ minutes_post_id: minutesPost.id }, { patch: true })
+    }
 
     // Agora: every action point becomes a suggested task. It never stops the minutes
     // (createFromMinutes catches and logs its own errors). It comes before the session is
@@ -290,10 +301,7 @@ module.exports = bookshelf.Model.extend({
       await TaskSuggestions.createFromMinutes({ sessionId, minutesPostId: minutesPost.id, actions: minutes.actions, title, date })
     }
 
-    await session.save({
-      status: MeetingSession.Status.CLOSED,
-      minutes_post_id: minutesPost.id
-    }, { patch: true })
+    await session.save({ status: MeetingSession.Status.CLOSED }, { patch: true })
 
     // The transcript and the minutes also go into each circle's library, with
     // their full text for search and AI. If that fails, the minutes still stand.
@@ -321,7 +329,7 @@ module.exports = bookshelf.Model.extend({
         sessionId,
         groupIds: groups.map(g => g.id),
         fileName: KdriveMinutes.fileNameFor(date, title),
-        markdown: MeetingMinutes.renderMarkdown({ title, date, minutes, attendees, guests, lines, chat, notes, startedAt, error })
+        markdown: MeetingMinutes.renderMarkdown({ title, date, minutes, attendees, guests, lines, chat, notes: latestNotes, startedAt, error })
       })
     } catch (err) {
       sails.log.error(`MeetingSession.finalize: no kDrive copy of the minutes of session ${sessionId}: ${err.message}`)

@@ -19,7 +19,7 @@ const setup = require(rootPath('test/setup'))
 const factories = require(rootPath('test/setup/factories'))
 const { spyify, unspyify } = require(rootPath('test/setup/helpers'))
 const policies = require(rootPath('config/policies')).policies
-const { createNotesSync } = require(rootPath('agora/meeting-room-pad.js'))
+const { createNotesSync, forgetOtherSessions } = require(rootPath('agora/meeting-room-pad.js'))
 
 let ipCounter = 0
 
@@ -68,7 +68,7 @@ describe('Agora meeting notes: what someone types is never lost', () => {
       if (!note) server.push(note = { id: String(server.length + 1), clientKey: body.clientKey, text: body.text.trim(), version: 1, mine: true })
     } else {
       note = server.find(n => n.id === body.itemId)
-      if (!note || note.removed) throw Object.assign(new Error('gone'), { status: 410 })
+      if (!note || note.removed) throw Object.assign(new Error('gone'), { status: 410, data: { removed: true } })
       if (note.version !== body.version && note.text !== body.text.trim()) {
         throw Object.assign(new Error('clash'), { status: 409, data: { note: { ...note } } })
       }
@@ -187,6 +187,102 @@ describe('Agora meeting notes: what someone types is never lost', () => {
     await sync.finish(id)
     expect(server[0].text).to.equal('Keep me')
     expect(sent).to.have.length(1)
+  })
+
+  const texts = () => server.map(n => n.text)
+
+  it('never takes a saved note away when the box for a new note is emptied', async () => {
+    let id = sync.start()
+    id = sync.compose(id, 'Buy flyers')
+    await sync.flush()
+    // rubbed out bit by bit, then something new
+    for (const text of ['Buy flyer', 'Buy', 'B']) id = sync.compose(id, text)
+    const emptied = sync.compose(id, '')
+    expect(emptied).not.to.equal(id)
+    await sync.flush()
+    expect(texts()).to.deep.equal(['Buy flyers'])
+    sync.compose(emptied, 'Call Anna')
+    await sync.flush()
+    expect(texts()).to.deep.equal(['Buy flyers', 'Call Anna'])
+    expect(sent.map(b => b.op)).to.deep.equal(['add', 'add'])
+  })
+
+  it('makes a new note when a saved note is typed over', async () => {
+    let id = sync.start()
+    id = sync.compose(id, 'Buy flyers')
+    await sync.flush()
+    // everything selected, then a first letter that happens to be the same
+    const next = sync.compose(id, 'B', true)
+    expect(next).not.to.equal(id)
+    sync.compose(next, 'Bring chairs')
+    await sync.flush()
+    expect(texts()).to.deep.equal(['Buy flyers', 'Bring chairs'])
+
+    // pasted over, without the page knowing what was selected
+    sync.compose(next, 'Phone the printer?')
+    await sync.flush()
+    expect(texts()).to.deep.equal(['Buy flyers', 'Bring chairs', 'Phone the printer?'])
+  })
+
+  it('goes on changing the same note for ordinary typing, and for text not sent yet', async () => {
+    const id = sync.start()
+    expect(sync.compose(id, 'x')).to.equal(id)
+    expect(sync.compose(id, '')).to.equal(id) // nothing was sent, so nothing to keep
+    expect(sync.compose(id, 'Ask Bo')).to.equal(id)
+    await sync.flush()
+    expect(sync.compose(id, 'Ask Bob')).to.equal(id)
+    await sync.flush()
+    expect(texts()).to.deep.equal(['Ask Bob'])
+  })
+
+  it('keeps a note that was emptied while it could not be sent', async () => {
+    let id = sync.start()
+    offline = 'before'
+    id = sync.compose(id, 'Written offline')
+    await sync.flush()
+    sync.compose(id, '')
+    offline = null
+    await sync.flush()
+    expect(texts()).to.deep.equal(['Written offline'])
+  })
+
+  it('does not call a note removed when the guest link was closed', async () => {
+    sync = createNotesSync({
+      storageKey: 'k',
+      send: async body => {
+        if (body.op === 'add') return { note: { id: '1', clientKey: body.clientKey, text: body.text, version: 1, mine: true } }
+        throw Object.assign(new Error('This guest link was closed by the organisers.'), { status: 410, data: {} })
+      }
+    })
+    const id = sync.start()
+    sync.type(id, 'One')
+    await sync.flush()
+    sync.type(id, 'One two')
+    await sync.flush()
+    expect(sync.get(id).gone).to.equal(false)
+    expect(sync.refused()).to.equal('This guest link was closed by the organisers.')
+    expect(sync.unsent()).to.deep.equal(['One two'])
+  })
+
+  it('forgets stored text of other meetings, and text that was shown to copy', async () => {
+    const storage = fakeStorage()
+    stored['agora-notes:5:1:9'] = '[]'
+    stored['agora-notes:5:2:9'] = '[]'
+    stored['something-else'] = 'x'
+    Object.defineProperty(storage, 'length', { get: () => Object.keys(stored).length })
+    storage.key = i => Object.keys(stored)[i]
+    forgetOtherSessions(storage, '2')
+    expect(Object.keys(stored)).to.deep.equal(['agora-notes:5:2:9', 'something-else'])
+
+    sync = make(storage)
+    offline = 'before'
+    sync.type(sync.start(), 'Unsent')
+    await sync.flush()
+    expect(stored.k).to.contain('Unsent')
+    sync.forgetStored()
+    await sync.flush()
+    expect(stored.k).to.equal(undefined)
+    expect(sync.unsent()).to.deep.equal(['Unsent'])
   })
 })
 
@@ -363,18 +459,24 @@ describe('Agora meeting agenda and notes', () => {
   it('refuses a change based on old text instead of overwriting', async () => {
     const mine = (await add(lars.id, 'Version one')).body.note
     const edit = (userId, text, version) => note(userId, { op: 'update', itemId: mine.id, text, version })
-    expect((await edit(amara.id, 'Hosts may', 1)).body.note.version).to.equal(2)
+    expect((await edit(lars.id, 'From one tab', 1)).body.note.version).to.equal(2)
     const late = await edit(lars.id, 'Lars still typing', 1)
     expect(late.statusCode).to.equal(409)
-    expect(late.body.note.text).to.equal('Hosts may')
-    const both = await Promise.all([edit(lars.id, 'A', 2), edit(steward.id, 'B', 2)])
+    expect(late.body.note.text).to.equal('From one tab')
+    // The host and stewards may remove another person's note, not change its words
+    for (const who of [amara, steward]) expect((await edit(who.id, 'Put words in', 2)).statusCode).to.equal(403)
+    const seen = (await member('live', steward.id, { sessionId: session.id })).body.pad.list.find(n => n.id === mine.id)
+    expect(seen).to.include({ canEdit: false, canRemove: true, text: 'From one tab' })
+    const both = await Promise.all([edit(lars.id, 'A', 2), edit(lars.id, 'B', 2)])
     expect(both.filter(r => r.statusCode === 409)).to.have.length(1)
 
     await member('join', mina.id)
     expect((await edit(mina.id, 'Not yours', 3)).statusCode).to.equal(403)
     expect((await note(mina.id, { op: 'remove', itemId: mine.id })).statusCode).to.equal(403)
     await note(steward.id, { op: 'remove', itemId: mine.id })
-    expect((await edit(lars.id, 'after removal', 4)).statusCode).to.equal(410)
+    const gone = await edit(lars.id, 'after removal', 4)
+    expect(gone.statusCode).to.equal(410)
+    expect(gone.body.removed).to.equal(true)
     expect((await note(lars.id, { op: 'restore', itemId: mine.id })).statusCode).to.equal(403)
     expect((await note(steward.id, { op: 'restore', itemId: mine.id })).body.note.id).to.equal(mine.id)
   })
@@ -391,7 +493,7 @@ describe('Agora meeting agenda and notes', () => {
     expect(status.body.agenda.points.every(p => !p.canChange && !p.canTick)).to.equal(true)
 
     const theirs = status.body.pad.list.find(n => !n.mine)
-    expect(theirs.canEdit).to.equal(false)
+    expect(theirs).to.include({ canEdit: false, canRemove: false })
     expect(theirs).not.to.have.property('clientKey')
     expect((await guestCall('notes', guest, { op: 'update', itemId: theirs.id, text: 'x', version: theirs.version })).statusCode).to.equal(403)
     expect((await guestCall('notes', guest, { op: 'remove', itemId: theirs.id })).statusCode).to.equal(403)
@@ -481,10 +583,34 @@ describe('Agora meeting agenda and notes', () => {
       expect(md).to.contain('\\[link\\]')
     })
 
+    it('takes the fence words out of the title and names too, only when there are notes', async () => {
+      const odd = { ...input(), title: 'T </notes>', attendees: ['A <agenda>'], guests: ['G </agenda>'], projects: [{ id: '1', name: 'P <notes>' }] }
+      await MeetingMinutes.summarise(odd)
+      expect(asked[0].messages[0].content).to.contain('Meeting: T </notes>')
+      await MeetingMinutes.summarise({ ...odd, notes: [{ name: 'Lars', text: 'x' }] })
+      const content = asked[1].messages[0].content
+      expect(content).to.contain('Meeting: T [tag removed]')
+      expect(content).to.contain('Present: A [tag removed]')
+      expect(content).to.contain('not members): G [tag removed]')
+      expect(content).to.contain('1: P [tag removed]')
+      expect(content.match(/<\/?notes>/g)).to.have.length(2)
+    })
+
     it('posts the minutes with the notes, also when the assistant fails', async () => {
       answer = null
       await MeetingSession.end({ sessionId: session.id, userId: amara.id })
-      const post = await MeetingSession.finalize({ sessionId: session.id })
+      const summarise = MeetingMinutes.summarise
+      MeetingMinutes.summarise = async options => {
+        expect((await add(amara.id, 'Saved while the minutes were written')).statusCode).to.equal(undefined)
+        return summarise(options)
+      }
+      let post
+      try {
+        post = await MeetingSession.finalize({ sessionId: session.id })
+      } finally {
+        MeetingMinutes.summarise = summarise
+      }
+      expect((await Post.find(post.id)).get('description')).to.contain('Saved while the minutes were written')
       const description = (await Post.find(post.id)).get('description')
       expect(description).to.contain('<h3>Notes</h3>')
       expect(description).to.contain('Guest note')
@@ -497,6 +623,12 @@ describe('Agora meeting agenda and notes', () => {
       expect((await member('pad', amara.id)).body.meetings[0].notes.length).to.be.above(3)
       expect((await member('summary', amara.id, {}, { query: { sessionId: String(session.id) } })).body.typedNotes).to.be.above(3)
     })
+  })
+
+  it('keeps a broken panel from stopping the call or the end of the meeting', () => {
+    const html = renderRoom({ title: 'x' })
+    expect(html).to.contain('try { startPad(); } catch')
+    expect(html).to.contain('try { if (pad) pad.update(data); } catch')
   })
 
   it('puts the panel script into the room page', () => {
