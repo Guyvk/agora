@@ -15,6 +15,24 @@
 #
 # All steps: "Off-server backups" in README-AGORA.md.
 
+# Where the copy goes: s3 (Infomaniak's object storage) or kdrive (a folder in
+# 7BP's kDrive, with the key Agora already has).
+OFFSITE_TARGET=s3
+
+# Only for OFFSITE_TARGET=kdrive. The number of a kDrive folder made for the
+# backups, OUTSIDE the folder with the circles' files.
+OFFSITE_KDRIVE_FOLDER_ID=
+# Only for kdrive: every so many days all uploads are sent again; the nights in
+# between send the new and changed ones.
+OFFSITE_FULL_EVERY_DAYS=7
+# Only for kdrive, normally empty: the key and drive number are taken from
+# Agora's own settings. Fill them in on a new server that has none yet.
+OFFSITE_KDRIVE_TOKEN=
+OFFSITE_KDRIVE_DRIVE_ID=
+
+# The S3 settings below (endpoint, bucket, keys) are only for OFFSITE_TARGET=s3.
+# The password and the number of days are for both.
+
 # Infomaniak's object storage. pub2 is the cloud where Agora's server runs
 # (dc4-a on api.pub2.infomaniak.cloud).
 OFFSITE_ENDPOINT=https://s3.pub2.infomaniak.cloud
