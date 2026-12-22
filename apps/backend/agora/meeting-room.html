@@ -231,7 +231,7 @@
   <div class="card-wrap" id="lobby">
     <div class="card">
       <h2 id="lobbyTitle">This meeting writes its own minutes</h2>
-      <p id="lobbyIntro">While you are unmuted, Agora turns what you say into text. The notes are not shown during the meeting. When the meeting ends, the assistant writes the minutes and posts them in the circle.</p>
+      <p id="lobbyIntro">While you are unmuted, Agora turns what you say into text. That text is not shown during the meeting. When the meeting ends, the assistant writes the minutes and posts them in the circle.</p>
       <ul id="lobbyPromises">
         <li>Only your own microphone is used, and only while you are unmuted.</li>
         <li>The sound is deleted as soon as it has become text. Only the text is kept.</li>
@@ -887,8 +887,8 @@ window.addEventListener('pagehide', () => {
 const BACK_AFTER = 4000;
 function goBackSoon() {
   if (BOOT.guest || !BOOT.eventUrl) return;
-  // Agora: stay on this page when a note could not be saved, so it can be copied
-  setTimeout(() => { if (!pad || !pad.unsent().length) location.href = BOOT.eventUrl; }, BACK_AFTER);
+  // Agora: first send notes that are still waiting; stay on this page when one could not be saved, so it can be copied
+  setTimeout(async () => { await flushNotes(); if (!pad || !pad.unsent().length) location.href = BOOT.eventUrl; }, BACK_AFTER);
   const note = document.createElement('p');
   note.id = 'backSoon';
   note.textContent = 'Taking you back to the meeting post in a few seconds.';
@@ -1171,8 +1171,8 @@ $('title').textContent = BOOT.title;
 $('groupName').textContent = BOOT.groupName ? ' · ' + BOOT.groupName : '';
 $('notesState').dataset.on = String(!!BOOT.transcriptionReady);
 $('notesStateText').textContent = BOOT.transcriptionReady
-  ? 'Notes are being taken for the minutes. They are not shown during the meeting.'
-  : 'No notes are taken in this meeting.';
+  ? 'Speech is turned into text for the minutes. That text is not shown during the meeting.'
+  : 'Speech is not turned into text in this meeting.';
 if (BOOT.guest) {
   // A guest has no event page to go back to, and no notes to read.
   $('backLink').hidden = true;

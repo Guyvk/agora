@@ -302,13 +302,13 @@ describe('Agora meeting chat', () => {
 
     it('gives a guest the chat of their meeting, and never the notes', async () => {
       const res = await guestCall('status', guest)
-      expect(Object.keys(res.body).sort()).to.deep.equal(['chat', 'status'])
+      expect(Object.keys(res.body).sort()).to.deep.equal(['agenda', 'chat', 'pad', 'status'])
       expect(res.body.status).to.equal('open')
       expect(res.body.chat.map(m => m.text)).to.deep.equal(['The agenda is in the event <b>post</b>', 'Hello from outside'])
       expect(JSON.stringify(res.body)).not.to.contain('A secret spoken line')
       for (const m of res.body.chat) expect(Object.keys(m).sort()).to.deep.equal(['at', 'guest', 'id', 'mine', 'name', 'text'])
       const phone = await guestCall('status', guest, { query: { noChat: '1' } })
-      expect(phone.body).to.deep.equal({ status: 'open', chat: [] })
+      expect(phone.body).to.deep.equal({ status: 'open', chat: [], agenda: { canAdd: false, points: [] }, pad: undefined })
     })
 
     it('never shows a guest the chat of another meeting', async () => {

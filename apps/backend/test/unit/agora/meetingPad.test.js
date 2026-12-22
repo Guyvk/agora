@@ -141,6 +141,20 @@ describe('Agora meeting notes: what someone types is never lost', () => {
     expect(server[0].text).to.equal('Mine, longer')
   })
 
+  it('treats someone else\'s change to a note we never heard back about as a clash', async () => {
+    const id = sync.start()
+    offline = 'after'
+    sync.type(id, 'Mine')
+    await sync.flush()
+    server[0].text = 'Theirs'
+    server[0].version = 2
+    offline = null
+    sync.setServer(pad())
+    await sync.flush()
+    expect(server[0].text).to.equal('Theirs')
+    expect(sync.unsent()).to.deep.equal(['Mine'])
+  })
+
   it('takes a list that is older than our own save without deciding the note is gone', async () => {
     const id = sync.start()
     sync.type(id, 'One')

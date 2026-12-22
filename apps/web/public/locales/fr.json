@@ -3709,5 +3709,19 @@
   "Build page": "Page Build",
   "The Build page is off: AGORA_BUILD_CIRCLE is not set.": "La page Build est désactivée : AGORA_BUILD_CIRCLE n’est pas défini.",
   "On for the circle {{circle}}": "Activée pour le cercle {{circle}}",
-  "On for the circle {{circle}}, but AGORA_GITHUB_BOARD_TOKEN is not set": "Activée pour le cercle {{circle}}, mais AGORA_GITHUB_BOARD_TOKEN n’est pas défini"
+  "On for the circle {{circle}}, but AGORA_GITHUB_BOARD_TOKEN is not set": "Activée pour le cercle {{circle}}, mais AGORA_GITHUB_BOARD_TOKEN n’est pas défini",
+  "New agenda point": "Nouveau point à l'ordre du jour",
+  "Agenda point": "Point à l'ordre du jour",
+  "Minutes": "Minutes",
+  "Minutes (optional)": "Minutes (facultatif)",
+  "Who (optional)": "Qui (facultatif)",
+  "Removed \"{{title}}\".": "\"{{title}}\" supprimé.",
+  "Changed \"{{title}}\".": "\"{{title}}\" modifié.",
+  "Agenda": "Ordre du jour",
+  "No agenda points yet.": "Aucun point pour le moment.",
+  "Handled: {{title}}": "Traité : {{title}}",
+  "{{count}} min": "{{count}} min",
+  "Move up": "Monter",
+  "Move down": "Descendre",
+  "Notes": "Notes"
 }

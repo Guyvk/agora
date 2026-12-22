@@ -141,6 +141,14 @@ Things to know:
 - **kMeet.** Showing kMeet inside another page works today, but Infomaniak does not document it as a supported use. If it stops working, set another Jitsi server.
 - **Consent.** People choose on entering whether their voice is in the notes, and can pause at any time. Agree as a group that meetings are transcribed before using this for real.
 
+### Agenda and shared notes
+
+**Agenda.** A Meeting's page has an agenda: short points, each with optional minutes and an optional name. Everyone in the meeting's circle can add points, before and during the meeting, and tick them off. Whoever added a point, the host (who made the meeting or started it) and the circle's stewards can change, move and remove it, with Undo on the page. The meeting room has an Agenda tab for adding and ticking off; on a phone it is one line under the call that opens. The meeting's description is never touched.
+
+**Notes.** Next to the chat the room has a Notes tab. Everyone writes short notes, each saved by itself with its author's name and colour. You change your own; the host and stewards may change any. A change based on an older text is refused and both versions are shown. Text that could not be sent stays on the page and in the browser, and is sent when the connection is back. Notes are for the same people as the chat (members who joined that meeting, and its guests through a working link) and are not shown on phones. Afterwards they are on the meeting's page for the members who were there, and in the minutes post, under **Notes**, which everyone in the circle can read.
+
+The assistant gets the agenda and the notes as separate fenced blocks of raw material. A member's note that plainly records a decision or an action counts, unless the transcript says otherwise; guests' notes and the agenda alone never do. If no summary can be written, the notes are still in the post.
+
 ## Guests in a meeting
 
 Members can invite people who have no Agora account into a meeting, so the call still happens in Agora.

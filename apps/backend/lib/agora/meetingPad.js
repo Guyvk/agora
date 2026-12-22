@@ -278,7 +278,7 @@ async function changeNote ({ session, reader, op, itemId, clientKey, text, versi
     if (!clean) return fail(400, `A note is plain text, at most ${TEXT_MAX} characters.`)
 
     if (op === 'add') {
-      if (!CLIENT_KEY.test(String(clientKey))) return fail(400, 'Bad request.')
+      if (typeof clientKey !== 'string' || !CLIENT_KEY.test(clientKey)) return fail(400, 'Bad request.')
       const same = () => table().where({ session_id: session.id, client_key: clientKey, ...author }).first('id', 'deleted_at')
       let existing = await same()
       if (!existing) {

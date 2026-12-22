@@ -3707,5 +3707,19 @@
   "Build page": "बिल्ड पेज",
   "The Build page is off: AGORA_BUILD_CIRCLE is not set.": "बिल्ड पेज बंद है: AGORA_BUILD_CIRCLE सेट नहीं है।",
   "On for the circle {{circle}}": "सर्कल {{circle}} के लिए चालू",
-  "On for the circle {{circle}}, but AGORA_GITHUB_BOARD_TOKEN is not set": "सर्कल {{circle}} के लिए चालू, लेकिन AGORA_GITHUB_BOARD_TOKEN सेट नहीं है"
+  "On for the circle {{circle}}, but AGORA_GITHUB_BOARD_TOKEN is not set": "सर्कल {{circle}} के लिए चालू, लेकिन AGORA_GITHUB_BOARD_TOKEN सेट नहीं है",
+  "New agenda point": "नया एजेंडा बिंदु",
+  "Agenda point": "एजेंडा बिंदु",
+  "Minutes": "मिनट",
+  "Minutes (optional)": "मिनट (वैकल्पिक)",
+  "Who (optional)": "कौन (वैकल्पिक)",
+  "Removed \"{{title}}\".": "\"{{title}}\" हटाया गया।",
+  "Changed \"{{title}}\".": "\"{{title}}\" बदला गया।",
+  "Agenda": "एजेंडा",
+  "No agenda points yet.": "अभी कोई एजेंडा बिंदु नहीं है।",
+  "Handled: {{title}}": "निपटाया गया: {{title}}",
+  "{{count}} min": "{{count}} मिनट",
+  "Move up": "ऊपर ले जाएँ",
+  "Move down": "नीचे ले जाएँ",
+  "Notes": "नोट्स"
 }

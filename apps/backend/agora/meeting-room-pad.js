@@ -14,13 +14,13 @@
   function createNotesSync (options) {
     const { send, storage, storageKey, onChange = () => {}, sessionId = null } = options
     const newKey = options.newKey || (() => 'n-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12))
-    let notes = []      // as the server last said
+    let notes = [] // as the server last said
     let stamp = null
-    let drafts = []     // { localId, noteId, clientKey, text, saved, version, sent, conflict, gone, error, done }
+    let drafts = [] // { localId, noteId, clientKey, text, saved, version, sent, conflict, gone, error, done }
     let counter = 0
     let flushing = null
     let saving = false
-    let failed = false  // the last try did not reach the server
+    let failed = false // the last try did not reach the server
 
     try {
       const kept = JSON.parse((storage && storage.getItem(storageKey)) || '[]')
@@ -62,7 +62,7 @@
       d.version = note.version
       d.error = null
       const known = note.text === sentText.trim()
-      if (wasAdd && !known && note.version > 1) d.conflict = note  // changed by someone since we first sent it
+      if (wasAdd && !known && note.version > 1) d.conflict = note // changed by someone since we first sent it
       d.saved = wasAdd && !known ? note.text : sentText
       const at = notes.findIndex(n => n.id === note.id)
       if (at >= 0) notes[at] = note
@@ -123,7 +123,12 @@
       for (const d of drafts) {
         if (!d.noteId) {
           const own = notes.find(n => n.mine && n.clientKey === d.clientKey)
-          if (own) { d.noteId = own.id; d.version = own.version; d.saved = own.text }
+          if (own) {
+            d.noteId = own.id
+            d.version = own.version
+            d.saved = own.text
+            if (own.version > 1 && !(d.sent || []).includes(own.text)) d.conflict = own
+          }
           continue
         }
         // A note missing from the list is not acted on here: the list may be older than
@@ -238,13 +243,21 @@
     const elements = new Map() // key -> list item of a note
     let timer = null
     let composer = null
-    let removed = null         // the last removed note, for Undo
+    let removed = null // the last removed note, for Undo
     const sync = createNotesSync({ send: api.note, storage, storageKey, sessionId, onChange: () => draw() })
     composer = sync.start()
 
     function saveSoon () {
       clearTimeout(timer)
-      timer = setTimeout(() => sync.flush(), SAVE_AFTER)
+      timer = setTimeout(() => { eraseEmptied(); sync.flush() }, SAVE_AFTER)
+    }
+
+    /* The note in the box was saved already and then erased: take it away for the others too. */
+    function eraseEmptied () {
+      const d = sync.get(composer)
+      if (!d || !d.noteId || d.text.trim()) return
+      sync.drop(composer)
+      api.note({ op: 'remove', itemId: d.noteId, sessionId }).catch(e => problem(e.message))
     }
 
     function problem (message) {
@@ -330,7 +343,7 @@
 
       const drafts = sync.drafts().filter(d => d.localId !== composer)
       const rows = sync.notes()
-        .filter(n => n.id !== writing.noteId && !(n.mine && n.clientKey === writing.clientKey))
+        .filter(n => !writing.text.trim() || (n.id !== writing.noteId && !(n.mine && n.clientKey === writing.clientKey)))
         .map(n => ({ key: 'n' + n.id, note: n, draft: drafts.find(d => d.noteId === n.id) }))
       for (const d of drafts) {
         if ((d.done || d.noteId) && !rows.some(r => r.draft === d) && (sync.isDirty(d) || d.gone)) rows.push({ key: 'd' + d.localId, draft: d })

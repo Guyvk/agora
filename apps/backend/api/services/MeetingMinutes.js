@@ -190,7 +190,7 @@ module.exports = {
 
     // Agora: the agenda and the typed notes, only when there are any
     const hasPad = agenda.length > 0 || notes.length > 0
-    let agendaText = agendaAsText(agenda)
+    const agendaText = agendaAsText(agenda)
     let notesText = notesAsText(notes)
     if (notesText.length > MAX_NOTES_CHARS) {
       notesText = notesText.slice(0, MAX_NOTES_CHARS)
