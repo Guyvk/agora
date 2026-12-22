@@ -4176,5 +4176,19 @@
   "{{count}} tasks added_one": "{{count}} task added",
   "{{count}} tasks added_other": "{{count}} tasks added",
   "{{count}} not a task_one": "{{count}} not a task",
-  "{{count}} not a task_other": "{{count}} not a task"
+  "{{count}} not a task_other": "{{count}} not a task",
+  "New agenda point": "New agenda point",
+  "Agenda point": "Agenda point",
+  "Minutes": "Minutes",
+  "Minutes (optional)": "Minutes (optional)",
+  "Who (optional)": "Who (optional)",
+  "Removed \"{{title}}\".": "Removed \"{{title}}\".",
+  "Changed \"{{title}}\".": "Changed \"{{title}}\".",
+  "Agenda": "Agenda",
+  "No agenda points yet.": "No agenda points yet.",
+  "Handled: {{title}}": "Handled: {{title}}",
+  "{{count}} min": "{{count}} min",
+  "Move up": "Move up",
+  "Move down": "Move down",
+  "Notes": "Notes"
 }

@@ -3740,5 +3740,19 @@
   "{{count}} tasks added_one": "{{count}} Aufgabe hinzugefügt",
   "{{count}} tasks added_other": "{{count}} Aufgaben hinzugefügt",
   "{{count}} not a task_one": "{{count}} keine Aufgabe",
-  "{{count}} not a task_other": "{{count}} keine Aufgabe"
+  "{{count}} not a task_other": "{{count}} keine Aufgabe",
+  "New agenda point": "Neuer Tagesordnungspunkt",
+  "Agenda point": "Tagesordnungspunkt",
+  "Minutes": "Minuten",
+  "Minutes (optional)": "Minuten (optional)",
+  "Who (optional)": "Wer (optional)",
+  "Removed \"{{title}}\".": "\"{{title}}\" entfernt.",
+  "Changed \"{{title}}\".": "\"{{title}}\" geändert.",
+  "Agenda": "Tagesordnung",
+  "No agenda points yet.": "Noch keine Tagesordnungspunkte.",
+  "Handled: {{title}}": "Erledigt: {{title}}",
+  "{{count}} min": "{{count}} Min.",
+  "Move up": "Nach oben",
+  "Move down": "Nach unten",
+  "Notes": "Notizen"
 }

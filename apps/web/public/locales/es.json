@@ -3747,5 +3747,19 @@
   "{{count}} tasks added_one": "{{count}} tarea añadida",
   "{{count}} tasks added_other": "{{count}} tareas añadidas",
   "{{count}} not a task_one": "{{count}} no es tarea",
-  "{{count}} not a task_other": "{{count}} no son tareas"
+  "{{count}} not a task_other": "{{count}} no son tareas",
+  "New agenda point": "Nuevo punto del orden del día",
+  "Agenda point": "Punto del orden del día",
+  "Minutes": "Minutos",
+  "Minutes (optional)": "Minutos (opcional)",
+  "Who (optional)": "Quién (opcional)",
+  "Removed \"{{title}}\".": "Se quitó \"{{title}}\".",
+  "Changed \"{{title}}\".": "Se cambió \"{{title}}\".",
+  "Agenda": "Orden del día",
+  "No agenda points yet.": "Todavía no hay puntos.",
+  "Handled: {{title}}": "Tratado: {{title}}",
+  "{{count}} min": "{{count}} min",
+  "Move up": "Subir",
+  "Move down": "Bajar",
+  "Notes": "Notas"
 }

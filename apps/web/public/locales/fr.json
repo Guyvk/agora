@@ -3742,5 +3742,19 @@
   "{{count}} tasks added_one": "{{count}} tâche ajoutée",
   "{{count}} tasks added_other": "{{count}} tâches ajoutées",
   "{{count}} not a task_one": "{{count}} n'est pas une tâche",
-  "{{count}} not a task_other": "{{count}} ne sont pas des tâches"
+  "{{count}} not a task_other": "{{count}} ne sont pas des tâches",
+  "New agenda point": "Nouveau point à l'ordre du jour",
+  "Agenda point": "Point à l'ordre du jour",
+  "Minutes": "Minutes",
+  "Minutes (optional)": "Minutes (facultatif)",
+  "Who (optional)": "Qui (facultatif)",
+  "Removed \"{{title}}\".": "\"{{title}}\" supprimé.",
+  "Changed \"{{title}}\".": "\"{{title}}\" modifié.",
+  "Agenda": "Ordre du jour",
+  "No agenda points yet.": "Aucun point pour le moment.",
+  "Handled: {{title}}": "Traité : {{title}}",
+  "{{count}} min": "{{count}} min",
+  "Move up": "Monter",
+  "Move down": "Descendre",
+  "Notes": "Notes"
 }

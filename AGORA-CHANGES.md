@@ -356,3 +356,16 @@ New files: `apps/backend/lib/agora/chatThreads.js` and its test `apps/backend/te
 - `apps/web/src/routes/AuthLayoutRouter/AuthLayoutRouter.js`: the `circles` page inside a circle, and Hylo's circle panel (`GroupDetail`) can open over it.
 - `apps/web/src/routes/AuthLayoutRouter/components/ContextMenu/ContextMenu.jsx`: the Circles line in the menu of the 7BP Home (an import and one block).
 - `apps/web/public/locales/*.json`: the words of the Circles page (German, Spanish, French, Hindi and Portuguese written by Claude, to be checked by a native speaker).
+
+## Agenda and shared notes of meetings (December 2026)
+
+| File | What changed |
+| --- | --- |
+| `apps/web/src/components/PostCard/EventBody/EventBody.js` | An import and one line: the agenda and notes of a Meeting on its page (`MeetingPad`) |
+| `apps/backend/config/routes.js`, `apps/backend/config/policies.js` | The addresses of the agenda and the notes, one of them for guests |
+| `apps/backend/migrations/schema.sql` | The two tables `agora_meeting_agenda_points` and `agora_meeting_notes` |
+| `apps/web/public/locales/*.json` | The texts of the agenda and notes on a meeting's page (translations still to be checked) |
+
+Changed Agora files: the meeting room page, both meeting controllers, `MeetingSession.js`, `MeetingMinutes.js`, `meetingChat.js`, `meetingGuests.js`, `meetingRoom.js`.
+
+New files: `apps/backend/migrations/20261222170000_add_agora_meeting_agenda_notes.js`, `apps/backend/lib/agora/meetingPad.js`, `apps/backend/agora/meeting-room-pad.js`, `apps/backend/test/unit/agora/meetingPad.test.js`, `apps/web/src/agora/meeting/MeetingPad.jsx` and its test.

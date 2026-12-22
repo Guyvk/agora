@@ -3740,5 +3740,19 @@
   "{{count}} tasks added_one": "{{count}} कार्य जोड़ा गया",
   "{{count}} tasks added_other": "{{count}} कार्य जोड़े गए",
   "{{count}} not a task_one": "{{count}} कार्य नहीं",
-  "{{count}} not a task_other": "{{count}} कार्य नहीं"
+  "{{count}} not a task_other": "{{count}} कार्य नहीं",
+  "New agenda point": "नया एजेंडा बिंदु",
+  "Agenda point": "एजेंडा बिंदु",
+  "Minutes": "मिनट",
+  "Minutes (optional)": "मिनट (वैकल्पिक)",
+  "Who (optional)": "कौन (वैकल्पिक)",
+  "Removed \"{{title}}\".": "\"{{title}}\" हटाया गया।",
+  "Changed \"{{title}}\".": "\"{{title}}\" बदला गया।",
+  "Agenda": "एजेंडा",
+  "No agenda points yet.": "अभी कोई एजेंडा बिंदु नहीं है।",
+  "Handled: {{title}}": "निपटाया गया: {{title}}",
+  "{{count}} min": "{{count}} मिनट",
+  "Move up": "ऊपर ले जाएँ",
+  "Move down": "नीचे ले जाएँ",
+  "Notes": "नोट्स"
 }

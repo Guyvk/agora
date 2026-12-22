@@ -101,11 +101,11 @@ describe('Agora meeting guests: small parts', () => {
 
   it('gives guests no way to read the notes or end the meeting', () => {
     const guestRoutes = Object.keys(routes).filter(r => r.includes('/guest/'))
-    expect(guestRoutes.length).to.equal(7)
+    expect(guestRoutes.length).to.equal(8) // the eighth is the guest's own typed notes
     for (const route of guestRoutes) {
       expect(routes[route]).to.match(/^MeetingGuestController\./)
     }
-    expect(Object.keys(MeetingGuestController).sort()).to.deep.equal(['chat', 'end', 'join', 'page', 'segment', 'status', 'summary'])
+    expect(Object.keys(MeetingGuestController).sort()).to.deep.equal(['chat', 'end', 'join', 'notes', 'page', 'segment', 'status', 'summary'])
     // The member calls, the transcript among them, still need a login
     expect(policies.MeetingController['*']).to.equal('sessionAuth')
     expect(policies.MeetingController.transcript).to.equal(undefined)
@@ -469,7 +469,8 @@ describe('Agora meeting guests', () => {
 
     it('only learns whether the meeting goes on, and the chat', async () => {
       const res = await guestCall('status', { guest: link.zoe })
-      expect(res.body).to.deep.equal({ status: 'open', chat: [] })
+      // ... and the agenda to read, and the typed notes; never the spoken words
+      expect(res.body).to.deep.equal({ status: 'open', chat: [], agenda: { canAdd: false, points: [] }, pad: { stamp: '0.0', list: [] } })
       expect(JSON.stringify(res.body)).not.to.contain('Hello from outside')
     })
 
