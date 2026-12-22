@@ -11,8 +11,8 @@
 #   sudo rsync -a /var/backups/agora/uploads-<date>/ /var/lib/agora/uploads/
 #
 # These backups sit on the same server. When /etc/agora/offsite-backup.conf
-# exists, offsite-backup.sh then also copies them, encrypted, to Infomaniak's
-# object storage, away from this server. Without that file it says so in one
+# exists, offsite-backup.sh then also copies them, encrypted, away from this
+# server (object storage or kDrive). Without that file it says so in one
 # line. AGORA_OFFSITE=off skips the copy for one run (update.sh does that).
 # See "Off-server backups" in README-AGORA.md.
 #

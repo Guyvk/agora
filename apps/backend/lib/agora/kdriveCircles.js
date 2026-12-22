@@ -33,8 +33,14 @@
  *   folder. Every file or folder asked for is checked by walking up its
  *   parent folders to the circle's folder.
  *
+ * - The off-server backup folder (agora/vps/offsite-kdrive.mjs) must never be
+ *   inside the circles' folder, which the backup checks itself. Should someone
+ *   move it into a circle's folder later, it is treated here as not part of any
+ *   circle: not listed, not opened, nothing in it reachable.
+ *
  * All calls to kDrive go through lib/agora/kdrive.js.
  */
+const fs = require('fs')
 const Kdrive = require('./kdrive')
 const GoogleLinks = require('./googleLinks')
 
@@ -142,10 +148,28 @@ async function folderRow (groupId) {
   return knex()('agora_kdrive_folders').where({ group_id: groupId }).first()
 }
 
+/**
+ * The number of the kDrive folder with the off-server backups, from the same
+ * settings file the backup reads (only that one line is used), or null.
+ */
+function backupFolderId () {
+  const file = process.env.AGORA_OFFSITE_CONF || '/etc/agora/offsite-backup.conf'
+  try {
+    const lines = fs.readFileSync(file, 'utf8').matchAll(/^[ \t]*OFFSITE_KDRIVE_FOLDER_ID=["']?([0-9]{1,15})["']?[ \t\r]*$/gm)
+    const last = [...lines].pop()
+    return last ? last[1] : null
+  } catch (e) {
+    return null
+  }
+}
+
 /** The folders of all other circles and spaces, which are never shown or opened from this one. */
 async function otherCircleFolders (groupId) {
   const rows = await knex()('agora_kdrive_folders').whereNot({ group_id: groupId }).select('folder_id')
-  return new Set(rows.map(r => String(r.folder_id)))
+  const hidden = new Set(rows.map(r => String(r.folder_id)))
+  const backups = backupFolderId()
+  if (backups) hidden.add(backups)
+  return hidden
 }
 
 /** The circle a space belongs to, or null for a circle. */

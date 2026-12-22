@@ -1,8 +1,12 @@
 #!/bin/bash
 #
-# Agora: a copy of the nightly backup away from the server, in Infomaniak's
-# object storage (the same Public Cloud project, S3 speaking). If the server is
+# Agora: a copy of the nightly backup away from the server. If the server is
 # lost, its own backups in /var/backups/agora are lost with it; this copy is not.
+#
+# Two places it can go, chosen with OFFSITE_TARGET in the settings file:
+#   s3     (the default) Infomaniak's object storage, described below
+#   kdrive a folder in 7BP's kDrive, always encrypted; agora/vps/offsite-kdrive.mjs
+#          does that work and says there what is stored
 #
 # It is optional. Without the settings file /etc/agora/offsite-backup.conf it
 # prints one line and does nothing. How to switch it on and how to restore:
@@ -47,6 +51,10 @@ prepare() {
   if ! command -v rclone >/dev/null 2>&1; then
     apt-get install -y -qq rclone >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq rclone >/dev/null; }
   fi
+  # For OFFSITE_TARGET=kdrive: gpg encrypts (Ubuntu normally has it already).
+  if ! command -v gpg >/dev/null 2>&1; then
+    apt-get install -y -qq gnupg >/dev/null 2>&1 || echo "  gnupg could not be installed."
+  fi
   # Only root may change these files; the user "agora" may read them.
   install -d -o root -g "$APP_USER" -m 750 /etc/agora
   install -o root -g "$APP_USER" -m 640 "$APP_DIR/agora/vps/offsite-backup.conf.example" /etc/agora/offsite-backup.conf.example
@@ -65,7 +73,8 @@ read_settings() {
   [[ -r "$CONF" ]] || die "cannot read $CONF (run this as the user agora: sudo -u agora bash $0 ...)."
   local line number=0 key value
   ENDPOINT=https://s3.pub2.infomaniak.cloud BUCKET=agora-backups ACCESS_KEY='' SECRET_KEY=''
-  PASSWORD='' ENCRYPT=yes KEEP_DAYS=30
+  PASSWORD='' ENCRYPT=yes KEEP_DAYS=30 TARGET=s3
+  KDRIVE_FOLDER='' KDRIVE_TOKEN='' KDRIVE_DRIVE='' FULL_EVERY=7
   while IFS= read -r line || [[ -n "$line" ]]; do
     number=$((number + 1))
     line="${line%$'\r'}"
@@ -76,6 +85,11 @@ read_settings() {
     value="${value%"${value##*[![:space:]]}"}"
     if [[ "$value" =~ ^\"(.*)\"$ || "$value" =~ ^\'(.*)\'$ ]]; then value="${BASH_REMATCH[1]}"; fi
     case "$key" in
+      OFFSITE_TARGET) TARGET="$value" ;;
+      OFFSITE_KDRIVE_FOLDER_ID) KDRIVE_FOLDER="$value" ;;
+      OFFSITE_KDRIVE_TOKEN) KDRIVE_TOKEN="$value" ;;
+      OFFSITE_KDRIVE_DRIVE_ID) KDRIVE_DRIVE="$value" ;;
+      OFFSITE_FULL_EVERY_DAYS) FULL_EVERY="$value" ;;
       OFFSITE_ENDPOINT) ENDPOINT="$value" ;;
       OFFSITE_BUCKET) BUCKET="$value" ;;
       OFFSITE_ACCESS_KEY) ACCESS_KEY="$value" ;;
@@ -86,9 +100,21 @@ read_settings() {
       *) die "line $number of $CONF: unknown setting $key." ;;
     esac
   done < "$CONF"
+  [[ "$KEEP_DAYS" =~ ^[0-9]+$ && "$KEEP_DAYS" -ge 1 ]] || die "OFFSITE_KEEP_DAYS must be a number of days, 1 or more."
+  case "$TARGET" in
+    s3) ;;
+    kdrive)
+      [[ "$ENCRYPT" == yes ]] || die "copies to kDrive are always encrypted: set OFFSITE_ENCRYPT=yes."
+      [[ ${#PASSWORD} -ge 12 ]] || die "OFFSITE_PASSWORD must be at least 12 characters (20 or more is better). Nothing is sent to kDrive without it."
+      [[ "$KDRIVE_FOLDER" =~ ^[1-9][0-9]{0,14}$ ]] || die "OFFSITE_KDRIVE_FOLDER_ID must be the number of the kDrive folder for the backups."
+      [[ "$FULL_EVERY" =~ ^[1-9][0-9]?$ ]] || die "OFFSITE_FULL_EVERY_DAYS must be a number of days, 1 to 99."
+      command -v gpg >/dev/null 2>&1 || die "gpg is not installed. Run: sudo bash $APP_DIR/agora/vps/offsite-backup.sh prepare"
+      return 0
+      ;;
+    *) die "OFFSITE_TARGET must be s3 or kdrive." ;;
+  esac
   [[ -n "$ACCESS_KEY" && -n "$SECRET_KEY" ]] || die "OFFSITE_ACCESS_KEY and OFFSITE_SECRET_KEY must be filled in, in $CONF."
   [[ "$BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]] || die "OFFSITE_BUCKET may only have small letters, digits, dots and dashes."
-  [[ "$KEEP_DAYS" =~ ^[0-9]+$ && "$KEEP_DAYS" -ge 1 ]] || die "OFFSITE_KEEP_DAYS must be a number of days, 1 or more."
   case "$ENCRYPT" in
     yes) [[ ${#PASSWORD} -ge 12 ]] || die "OFFSITE_PASSWORD must be at least 12 characters (20 or more is better)." ;;
     no) ;;
@@ -97,10 +123,21 @@ read_settings() {
   command -v rclone >/dev/null 2>&1 || die "rclone is not installed. Run: sudo bash $APP_DIR/agora/vps/offsite-backup.sh prepare"
 }
 
+# The kDrive copy is done by a Node program. The password and the key go to it
+# on file descriptor 3, so they are not in the list of running programs.
+kdrive() {
+  local node="${AGORA_NODE:-/opt/agora-node24/bin/node}"
+  [[ -x "$node" ]] || node="$(command -v node)" || die "Node is not installed."
+  AGORA_OFFSITE_FOLDER="$KDRIVE_FOLDER" AGORA_OFFSITE_KEEP_DAYS="$KEEP_DAYS" \
+    AGORA_OFFSITE_FULL_EVERY="$FULL_EVERY" AGORA_OFFSITE_CUTOFF="$(days_ago "$KEEP_DAYS")" \
+    AGORA_BACKUP_DIR="$BACKUP_DIR" \
+    "$node" "$APP_DIR/agora/vps/offsite-kdrive.mjs" "$@" \
+    3< <(printf '%s\n%s\n%s\n' "$PASSWORD" "$KDRIVE_TOKEN" "$KDRIVE_DRIVE")
+}
+
 # rclone gets its settings from the environment, which only this user and root
 # can see, so no rclone settings file with keys is written anywhere.
 connect() {
-  read_settings
   export RCLONE_CONFIG=/dev/null
   export RCLONE_CONFIG_AGORAS3_TYPE=s3
   export RCLONE_CONFIG_AGORAS3_PROVIDER=Other
@@ -140,6 +177,12 @@ upload() {
   fi
   local day="${1:-$(date +%F)}"
   [[ "$day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die "a date looks like 2026-10-19."
+  read_settings
+  if [[ "$TARGET" == kdrive ]]; then
+    lock
+    kdrive upload "$day"
+    return
+  fi
   connect
   lock
   local dump="$BACKUP_DIR/agora-$day.dump" snapshot="$BACKUP_DIR/uploads-$day" what="database"
@@ -191,6 +234,8 @@ upload() {
 
 check() {
   [[ -e "$CONF" ]] || die "$CONF does not exist yet ($README_HINT)."
+  read_settings
+  if [[ "$TARGET" == kdrive ]]; then kdrive check; return; fi
   connect
   echo "Settings read. Container: $BUCKET at $ENDPOINT, encrypted: $ENCRYPT, kept $KEEP_DAYS days."
   "${RC[@]}" mkdir "agoras3:$BUCKET"
@@ -204,6 +249,8 @@ check() {
 
 list() {
   [[ -e "$CONF" ]] || die "$CONF does not exist yet ($README_HINT)."
+  read_settings
+  if [[ "$TARGET" == kdrive ]]; then kdrive list; return; fi
   connect
   echo "Database copies (size in bytes, name):"
   "${RC[@]}" lsf --files-only --format sp --separator '  ' "${REMOTE}db" 2>/dev/null | sort -k2 || true
@@ -217,6 +264,12 @@ fetch() {
   local target="${1:-}" day="${2:-}"
   [[ -n "$target" ]] || die "say where to put it, for example: fetch /var/backups/agora/restore"
   [[ -e "$CONF" ]] || die "$CONF does not exist yet ($README_HINT)."
+  read_settings
+  if [[ "$TARGET" == kdrive ]]; then
+    [[ -z "$day" || "$day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die "a date looks like 2026-10-19."
+    kdrive fetch "$target" ${day:+"$day"}
+    return
+  fi
   connect
   if [[ -z "$day" ]]; then
     day="$("${RC[@]}" lsf --files-only "${REMOTE}db" | sed -n 's/^agora-\([0-9-]*\)\.dump$/\1/p' | sort | tail -1)"

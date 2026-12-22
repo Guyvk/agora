@@ -229,7 +229,7 @@ Started from Hylo's `dev` branch at commit `58f7666` (10 October 2026).
 - `apps/web/src/agora/chat/AgoraMessageList.jsx`, `apps/web/src/agora/chat/AgoraMessageList.test.js` (the chat list), `apps/web/src/agora/passwordForms.test.js` (password manager marks on the login, reset, sign-up and account forms)
 - `agora/setup-mac.sh`, `agora/setup-cloud.sh`, `AGORA-CLOUD.md`, `agora/start.sh`, `agora/tools.sh`, `agora/make-env.mjs`
 - `agora/vps/setup-server.sh`, `agora/vps/server-env.mjs`, `agora/vps/update.sh`, `agora/vps/backup.sh` (the server at Infomaniak)
-- `agora/vps/offsite-backup.sh`, `agora/vps/offsite-backup.conf.example` (an encrypted copy of the backups in object storage), `.github/workflows/agora-uptime.yml` (a warning when Agora is down)
+- `agora/vps/offsite-backup.sh`, `agora/vps/offsite-backup.conf.example`, `agora/vps/offsite-kdrive.mjs` (an encrypted copy of the backups in object storage or in kDrive; `lib/agora/kdriveCircles.js` never shows the backup folder; tests `apps/backend/test/unit/agora/offsiteBackup.test.js` with `test/setup/offsiteRedirect.js`), `.github/workflows/agora-uptime.yml` (a warning when Agora is down)
 - `agora/google-drive-login.mjs`
 - `apps/backend/scripts/agora-init-db.js`, `apps/backend/scripts/agora-drive-link.js`
 - `apps/backend/lib/agora/signup.js`, `apps/backend/api/controllers/AgoraSignupController.js`, `apps/backend/scripts/agora-allow-signup.js`, `apps/backend/test/unit/agora/signup.test.js`, `apps/backend/test/unit/agora/joinOnSignup.test.js`, `apps/backend/test/unit/agora/loggedOutJoinPage.test.js`, `apps/backend/test/unit/agora/diskUploads.test.js` (logged out gets 401), `apps/web/src/routes/GroupDetail/GroupDetailJoinAtTop.test.js`
