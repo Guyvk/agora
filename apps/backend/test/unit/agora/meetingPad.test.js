@@ -199,6 +199,8 @@ describe('Agora meeting notes: what someone types is never lost', () => {
     for (const text of ['Buy flyer', 'Buy', 'B']) id = sync.compose(id, text)
     const emptied = sync.compose(id, '')
     expect(emptied).not.to.equal(id)
+    // the saved note is not shown as waiting to be sent
+    expect(sync.drafts().map(d => d.localId)).to.deep.equal([emptied])
     await sync.flush()
     expect(texts()).to.deep.equal(['Buy flyers'])
     sync.compose(emptied, 'Call Anna')

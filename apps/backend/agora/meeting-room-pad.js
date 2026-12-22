@@ -182,7 +182,9 @@
         const d = find(localId)
         if (!d) return localId
         const sent = d.sent || []
-        const last = d.saved || sent[sent.length - 1]
+        // The newest text that went to the server (it may still be on its way)
+        const newest = sent[sent.length - 1]
+        const last = !newest || newest === d.saved.trim() ? d.saved : newest
         const emptied = !text.trim()
         // Nothing of the old text at either end: it was typed or pasted over
         const overwritten = !!d.text && d.text[0] !== text[0] && d.text.slice(-1) !== text.slice(-1)
@@ -193,6 +195,8 @@
         // Rubbed out bit by bit: keep what was saved. Otherwise keep what stood there.
         if (emptied || last.startsWith(d.text)) d.text = last
         d.done = true
+        // Nothing left to send: it is just the note in the list
+        if (!isDirty(d)) drafts = drafts.filter(x => x !== d)
         const next = addDraft({ text })
         keep()
         return next.localId
