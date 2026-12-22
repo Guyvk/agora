@@ -50,7 +50,7 @@ module.exports.policies = {
 
   // Agora: guests in a meeting have no login. Each call checks the guest link's
   // secret and the guest's own secret instead (lib/agora/meetingGuests.js).
-  // These are the only actions; there is none to read the notes or end the meeting.
+  // These are the only actions; there is none to read the transcript or end the meeting.
   // The chat and the end screen only show the meeting the guest is in.
   MeetingGuestController: {
     page: true,
@@ -58,6 +58,7 @@ module.exports.policies = {
     segment: true,
     status: true,
     chat: true,
+    notes: true,
     summary: true,
     end: true
   },

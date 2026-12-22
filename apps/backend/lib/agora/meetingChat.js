@@ -200,6 +200,11 @@ async function summary (session, post) {
     .where({ session_id: session.id })
     .count('id as count')
     .first()
+  const typed = await bookshelf.knex('agora_meeting_notes')
+    .where({ session_id: session.id })
+    .whereNull('deleted_at')
+    .count('id as count')
+    .first()
   const startedAt = session.get('started_at')
   const endedAt = session.get('ended_at')
   return {
@@ -212,7 +217,8 @@ async function summary (session, post) {
     durationMs: Math.max(0, new Date(endedAt || Date.now()).getTime() - new Date(startedAt).getTime()),
     people: members.map(name => ({ name, guest: false })).concat(guests.map(name => ({ name, guest: true }))),
     notesTaken: Number(noted.count) > 0,
-    chatMessages: Number(chat.count)
+    chatMessages: Number(chat.count),
+    typedNotes: Number(typed.count)
   }
 }
 

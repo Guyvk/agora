@@ -4,6 +4,7 @@ import { guestLabel } from '../../lib/agora/meetingGuests'
 import { reasonToEnd, listMessages, whoTookPart } from '../../lib/agora/meetingChat'
 import KdriveMinutes from '../../lib/agora/kdriveMinutes'
 import TaskSuggestions from '../../lib/agora/taskSuggestions' // Agora: action points become suggested tasks
+import { forMinutes } from '../../lib/agora/meetingPad'
 
 /**
  * Agora: one meeting held on an event.
@@ -218,7 +219,10 @@ module.exports = bookshelf.Model.extend({
     // The chat next to the call goes into the minutes too
     const chat = await listMessages(sessionId, { limit: null })
 
-    if (lines.length === 0 && chat.length === 0) {
+    // The agenda and the typed notes (an agenda alone is not a meeting to write minutes of)
+    const { agenda, notes } = await forMinutes(session.get('post_id'), sessionId)
+
+    if (lines.length === 0 && chat.length === 0 && notes.length === 0) {
       await session.save({ status: MeetingSession.Status.CLOSED }, { patch: true })
       return
     }
@@ -245,14 +249,14 @@ module.exports = bookshelf.Model.extend({
         } catch (err) {
           sails.log.error(`MeetingSession.finalize: could not list projects for session ${sessionId}: ${err.message}`)
         }
-        minutes = await MeetingMinutes.summarise({ title, date, attendees, guests, lines, chat, startedAt, projects })
+        minutes = await MeetingMinutes.summarise({ title, date, attendees, guests, lines, chat, startedAt, projects, agenda, notes })
       } catch (err) {
         error = err
         sails.log.error(`MeetingSession.finalize: could not write minutes for session ${sessionId}: ${err.message}`)
       }
     }
 
-    const description = MeetingMinutes.renderHtml({ minutes, attendees, guests, lines, chat, startedAt, error })
+    const description = MeetingMinutes.renderHtml({ minutes, attendees, guests, lines, chat, notes, startedAt, error })
 
     const assistant = await MeetingSession.assistantUser()
     const now = new Date()
@@ -316,7 +320,7 @@ module.exports = bookshelf.Model.extend({
         sessionId,
         groupIds: groups.map(g => g.id),
         fileName: KdriveMinutes.fileNameFor(date, title),
-        markdown: MeetingMinutes.renderMarkdown({ title, date, minutes, attendees, guests, lines, chat, startedAt, error })
+        markdown: MeetingMinutes.renderMarkdown({ title, date, minutes, attendees, guests, lines, chat, notes, startedAt, error })
       })
     } catch (err) {
       sails.log.error(`MeetingSession.finalize: no kDrive copy of the minutes of session ${sessionId}: ${err.message}`)

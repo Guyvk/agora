@@ -96,11 +96,11 @@ describe('Agora meeting chat: small parts', () => {
     expect(html).to.contain('noChat: !chatShown()')
   })
 
-  it('gives guests only their own calls: page, join, speech, status with chat, chat, end screen, leave', () => {
+  it('gives guests only their own calls: page, join, speech, status with chat, chat, notes, end screen, leave', () => {
     const guestRoutes = Object.keys(routes).filter(r => r.includes('/guest/'))
-    expect(guestRoutes.length).to.equal(7)
-    expect(Object.keys(MeetingGuestController).sort()).to.deep.equal(['chat', 'end', 'join', 'page', 'segment', 'status', 'summary'])
-    for (const action of ['live', 'chat', 'leave', 'summary', 'transcript', 'end']) {
+    expect(guestRoutes.length).to.equal(8)
+    expect(Object.keys(MeetingGuestController).sort()).to.deep.equal(['chat', 'end', 'join', 'notes', 'page', 'segment', 'status', 'summary'])
+    for (const action of ['live', 'chat', 'leave', 'summary', 'transcript', 'end', 'pad', 'agenda', 'note']) {
       expect(policies.MeetingController[action], action).to.equal(undefined) // so the '*': 'sessionAuth' login applies
     }
     expect(policies.MeetingController['*']).to.equal('sessionAuth')

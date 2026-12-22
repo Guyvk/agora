@@ -300,7 +300,8 @@ const LIMITS = {
   status: 40, // the guest's page asks every 4 seconds
   leave: 10,
   chat: 30, // per guest; lib/agora/meetingChat.js also allows at most 20 messages a minute per person
-  summary: 20 // the end screen
+  summary: 20, // the end screen
+  notes: 120 // saving while typing; lib/agora/meetingPad.js also limits each person
 }
 // Wrong or old links, per address, before that address is refused for a while.
 const FAILED_LIMIT = 20

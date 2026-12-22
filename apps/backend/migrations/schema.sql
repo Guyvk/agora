@@ -8560,3 +8560,105 @@ ALTER TABLE ONLY public.agora_task_suggestions
 
 ALTER TABLE ONLY public.agora_task_suggestions
     ADD CONSTRAINT agora_task_suggestions_task_id_foreign FOREIGN KEY (task_id) REFERENCES public.agora_tasks(id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED;
+
+--
+-- Agora: the agenda of a meeting and the shared notes next to the call.
+-- Added by migrations/20261222170000_add_agora_meeting_agenda_notes.js
+--
+
+CREATE TABLE public.agora_meeting_agenda_points (
+    id bigint NOT NULL,
+    post_id bigint NOT NULL,
+    created_by_id bigint,
+    title text NOT NULL,
+    minutes integer,
+    person character varying(80),
+    "position" integer NOT NULL,
+    done_at timestamp with time zone,
+    done_by_id bigint,
+    deleted_at timestamp with time zone,
+    deleted_by_id bigint,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL
+);
+
+CREATE SEQUENCE public.agora_meeting_agenda_points_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+ALTER SEQUENCE public.agora_meeting_agenda_points_id_seq OWNED BY public.agora_meeting_agenda_points.id;
+
+ALTER TABLE ONLY public.agora_meeting_agenda_points ALTER COLUMN id SET DEFAULT nextval('public.agora_meeting_agenda_points_id_seq'::regclass);
+
+ALTER TABLE ONLY public.agora_meeting_agenda_points
+    ADD CONSTRAINT agora_meeting_agenda_points_pkey PRIMARY KEY (id);
+
+CREATE TABLE public.agora_meeting_notes (
+    id bigint NOT NULL,
+    session_id bigint NOT NULL,
+    user_id bigint,
+    guest_id bigint,
+    client_key character varying(64) NOT NULL,
+    text text NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    deleted_at timestamp with time zone,
+    deleted_by_user_id bigint,
+    deleted_by_guest_id bigint,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL
+);
+
+CREATE SEQUENCE public.agora_meeting_notes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+ALTER SEQUENCE public.agora_meeting_notes_id_seq OWNED BY public.agora_meeting_notes.id;
+
+ALTER TABLE ONLY public.agora_meeting_notes ALTER COLUMN id SET DEFAULT nextval('public.agora_meeting_notes_id_seq'::regclass);
+
+ALTER TABLE ONLY public.agora_meeting_notes
+    ADD CONSTRAINT agora_meeting_notes_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY public.agora_meeting_notes
+    ADD CONSTRAINT agora_meeting_notes_member_or_guest CHECK (((user_id IS NULL) <> (guest_id IS NULL)));
+
+CREATE INDEX agora_meeting_agenda_points_post_id_position_index ON public.agora_meeting_agenda_points USING btree (post_id, "position");
+
+CREATE INDEX agora_meeting_notes_session_id_id_index ON public.agora_meeting_notes USING btree (session_id, id);
+
+CREATE UNIQUE INDEX agora_meeting_notes_member_key ON public.agora_meeting_notes USING btree (session_id, user_id, client_key) WHERE (user_id IS NOT NULL);
+
+CREATE UNIQUE INDEX agora_meeting_notes_guest_key ON public.agora_meeting_notes USING btree (session_id, guest_id, client_key) WHERE (guest_id IS NOT NULL);
+
+ALTER TABLE ONLY public.agora_meeting_agenda_points
+    ADD CONSTRAINT agora_meeting_agenda_points_post_id_foreign FOREIGN KEY (post_id) REFERENCES public.posts(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE ONLY public.agora_meeting_agenda_points
+    ADD CONSTRAINT agora_meeting_agenda_points_created_by_id_foreign FOREIGN KEY (created_by_id) REFERENCES public.users(id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE ONLY public.agora_meeting_agenda_points
+    ADD CONSTRAINT agora_meeting_agenda_points_done_by_id_foreign FOREIGN KEY (done_by_id) REFERENCES public.users(id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE ONLY public.agora_meeting_agenda_points
+    ADD CONSTRAINT agora_meeting_agenda_points_deleted_by_id_foreign FOREIGN KEY (deleted_by_id) REFERENCES public.users(id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE ONLY public.agora_meeting_notes
+    ADD CONSTRAINT agora_meeting_notes_session_id_foreign FOREIGN KEY (session_id) REFERENCES public.meeting_sessions(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE ONLY public.agora_meeting_notes
+    ADD CONSTRAINT agora_meeting_notes_user_id_foreign FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE ONLY public.agora_meeting_notes
+    ADD CONSTRAINT agora_meeting_notes_guest_id_foreign FOREIGN KEY (guest_id) REFERENCES public.meeting_guests(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE ONLY public.agora_meeting_notes
+    ADD CONSTRAINT agora_meeting_notes_deleted_by_user_id_foreign FOREIGN KEY (deleted_by_user_id) REFERENCES public.users(id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE ONLY public.agora_meeting_notes
+    ADD CONSTRAINT agora_meeting_notes_deleted_by_guest_id_foreign FOREIGN KEY (deleted_by_guest_id) REFERENCES public.meeting_guests(id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED;
