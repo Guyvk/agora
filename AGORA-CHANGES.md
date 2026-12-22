@@ -343,3 +343,12 @@ New files: `apps/backend/lib/agora/chatThreads.js` and its test `apps/backend/te
 - `apps/backend/api/models/post/createPost.js`: the pushes of a new post are now waited for, and a failed push is logged instead of lost, because a private room first looks up its members.
 - `apps/web/src/agora/rooms/RoomHeaderControls.jsx`: "Add people" for the room's steward, opening `AddRoomPeopleDialog.jsx`.
 - `apps/web/public/locales/*.json`: new keys `agoraRooms.addPeople*` (non-English texts written by Claude, please check).
+
+## Nothing without logging in: one rule (#88)
+
+New files: `apps/backend/lib/agora/loggedOut.js` (the list of addresses that work without logging in), `apps/backend/api/hooks/agoraLoggedOut.js`, `apps/web/src/server/agoraPageGate.js`, and the tests `apps/backend/test/unit/agora/loggedOutRoutes.test.js`, `apps/backend/test/setup/agoraRealApp.js` and `apps/web/src/server/agoraPageGate.test.js`.
+
+- `apps/backend/config/http.js`: every request of someone who is not logged in is refused unless its address is on the list.
+- `apps/backend/api/graphql/makeSchema.js`: without a login there are no subscriptions, platform agreements, paid offerings, Stripe checkout, mobile app addresses or notification settings by token, and the only mutations are log in, log out, the sign-up email, the email code and the password reset. `register` (name and password) needs the login that the email code gives.
+- `apps/backend/api/controllers/CookieConsentController.js`: whose cookie choice is saved comes from the login, not from what the request says.
+- `apps/web/src/server/index.js`: pages are only given to logged-in people, except a short list; everyone else is sent to the login page.

@@ -215,6 +215,12 @@ let modelToTypeMap
 // Agora: the only fields of a circle a logged-out person can read
 const AGORA_LOGGED_OUT_GROUP_FIELDS = ['id', 'name', 'slug']
 
+// Agora: every subscription refuses someone who is not logged in
+function makeAgoraClosedSubscriptions () {
+  const refuse = () => { throw new GraphQLError('Unauthorized') }
+  return Object.fromEntries(Object.keys(makeSubscriptions()).map(name => [name, { subscribe: refuse }]))
+}
+
 /** Yoga calls makeSchema on every GraphQL request. Rebuilding that executable schema
  *  is the isolated-E2E OOM (heap hits the 4GB cap). Cache per auth identity; skip in
  *  unit tests so DataLoaders do not leak across cases. `GRAPHQL_CACHE_SCHEMA=0` disables.
@@ -336,8 +342,8 @@ async function buildGraphqlSchema (req) {
     allResolvers = {
       Query: makePublicQueries({ fetchOne, fetchMany }),
       Mutation: makePublicMutations({ fetchOne }),
-      // Supply Subscription resolvers. They handle unauthenticated requests gracefully
-      Subscription: makeSubscriptions()
+      // Agora: live updates are only for people who are logged in
+      Subscription: makeAgoraClosedSubscriptions()
     }
   }
 
@@ -482,12 +488,10 @@ export function makePublicQueries ({ fetchOne, fetchMany }) {
       return null
     },
     groups: () => ({ total: 0, hasMore: false, items: [] }), // Agora: nothing to see without logging in
-    platformAgreements: (root, args) => PlatformAgreement.fetchAll(args),
     person: () => null, // Agora: nothing to see without logging in
     post: () => null, // Agora: nothing to see without logging in
-    posts: () => ({ total: 0, hasMore: false, items: [] }), // Agora: nothing to see without logging in
-    publicStripeOfferings: (root, { groupId }) => publicStripeOfferings(null, { groupId }),
-    publicStripeOffering: (root, { offeringId }) => publicStripeOffering(null, { offeringId })
+    posts: () => ({ total: 0, hasMore: false, items: [] }) // Agora: nothing to see without logging in
+    // Agora: no platform agreements or paid offerings without logging in
   }
 }
 
@@ -640,15 +644,15 @@ export function makeAuthenticatedQueries ({ fetchOne, fetchMany }) {
   }
 }
 
+// Agora: only what logging in and signing up need. `register` (name and password, the
+// last step of signing up) needs the session that verifyEmail makes, so it is below
 export function makePublicMutations ({ fetchOne }) {
   return {
     login: login(fetchOne),
     logout,
     sendEmailVerification,
     sendPasswordReset,
-    register: register(fetchOne),
-    verifyEmail: verifyEmail(fetchOne),
-    createStripeCheckoutSession: (root, { groupId, offeringId, quantity, adjustableQuantity, successUrl, cancelUrl, metadata }) => createStripeCheckoutSession(null, { groupId, offeringId, quantity, adjustableQuantity, successUrl, cancelUrl, metadata })
+    verifyEmail: verifyEmail(fetchOne)
   }
 }
 
@@ -657,6 +661,7 @@ export function makeMutations ({ fetchOne }) {
     // Currently injecting all Public Mutations here so those resolvers remain
     // available between auth'd and non-auth'd sessions
     ...makePublicMutations({ fetchOne }),
+    register: register(fetchOne), // Agora: needs a login, see makePublicMutations
 
     acceptGroupRelationshipInvite: (root, { groupRelationshipInviteId }, context) => acceptGroupRelationshipInvite(context.currentUserId, groupRelationshipInviteId, context),
 

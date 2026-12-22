@@ -8,6 +8,7 @@ import appMiddleware from './appMiddleware.js'
 import redirectToApp from './redirectToApp.js'
 import { handleStaticPages } from './proxy.js'
 import { setStaticCacheHeaders } from './staticCache.js'
+import agoraPageGate from './agoraPageGate.js' // Agora: pages need a login
 
 const port = process.env.PORT || 9001
 
@@ -32,9 +33,14 @@ function startServer () {
   server.use(apiProxy)
   server.use(redirectToApp)
   handleStaticPages(server)
+  // Agora: index.html is the app itself, so it only comes through the page gate below
+  server.get('/index.html', (req, res) => res.redirect('/'))
   server.use(express.static(path.join(__dirname, '../../dist'), {
+    index: false, // Agora
+    redirect: false, // Agora: a folder's address says nothing about what is there
     setHeaders: setStaticCacheHeaders
   }))
+  server.use(agoraPageGate) // Agora: every page needs a login, except a short list
   server.use(appMiddleware)
 
   const listener = server.listen(port, err => {

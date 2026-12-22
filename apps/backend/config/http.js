@@ -16,6 +16,8 @@ import responseCompression from '../lib/responseCompression'
 import { magenta } from 'chalk'
 // Agora: uploads kept on Agora's own disk are served at /noo/uploads
 import { serveUploads } from '../lib/agora/diskUploads'
+// Agora: without a login, only the addresses on a short list answer
+import { gate as agoraLoggedOut } from '../lib/agora/loggedOut'
 
 module.exports.http = {
 
@@ -34,6 +36,7 @@ module.exports.http = {
   middleware: {
 
     agoraUploads: serveUploads,
+    agoraLoggedOut, // Agora
     passportInit: require('passport').initialize(),
     passportSession: require('passport').session(),
     sentry: require('../lib/sentry').errorHandler(),
@@ -64,6 +67,7 @@ module.exports.http = {
       'agoraUploads', // Agora: files are only for people who are logged in, so after the session
       'compress',
       'requestLogger',
+      'agoraLoggedOut', // Agora: before everything that answers, including GraphQL and OAuth
       '$custom',
       'router',
       'www',
