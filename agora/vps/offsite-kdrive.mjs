@@ -131,7 +131,14 @@ async function retry (job) {
  * inside it, and does not hold it: members see what is in the circles' folder.
  */
 async function checkFolder () {
-  const info = id => retry(() => Kdrive.fileInfo(id))
+  const info = async id => {
+    try {
+      return await retry(() => Kdrive.fileInfo(id))
+    } catch (e) {
+      if (e.code !== 'not_found') throw e
+      fail(`kDrive has no folder with number ${id}. Check OFFSITE_KDRIVE_FOLDER_ID (and AGORA_KDRIVE_ROOT_FOLDER_ID).`)
+    }
+  }
   const chain = async start => {
     const ids = [start]
     let item = await info(start)

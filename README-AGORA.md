@@ -864,7 +864,7 @@ The user name may be `ubuntu` or `root`; the Manager shows which. At the end it 
 
 **Still to do**
 
-- The nightly backups (`/var/backups/agora`, 14 days, the database and the uploads) sit on the same server. A second, encrypted copy in Infomaniak's object storage is ready but off until you fill in its settings: see "Off-server backups" below. A file that did not change is stored only once across the 14 nights, so the uploads backup stays about as big as the uploads themselves plus what was added in two weeks. To bring back the uploads of one night: `sudo rsync -a /var/backups/agora/uploads-<date>/ /var/lib/agora/uploads/`.
+- The nightly backups (`/var/backups/agora`, 14 days, the database and the uploads) sit on the same server. A second, encrypted copy in kDrive or in object storage is ready but off until you fill in its settings: see "Off-server backups" below. A file that did not change is stored only once across the 14 nights, so the uploads backup stays about as big as the uploads themselves plus what was added in two weeks. To bring back the uploads of one night: `sudo rsync -a /var/backups/agora/uploads-<date>/ /var/lib/agora/uploads/`.
 - The warning when Agora is down (see "When Agora is down" below) works by itself once it is merged.
 - Profile pictures, banners and attachments now work: they are kept on the server's own disk (see "Uploads"). The 80 GB disk holds them for a long time at 10 MB a file at most; `df -h /` shows how full it is.
 - Anyone with an account can make a new circle. Decide whether only stewards should be able to.
@@ -872,9 +872,79 @@ The user name may be `ubuntu` or `root`; the Manager shows which. At the end it 
 
 ## Off-server backups
 
-Every night at 02:30 the server backs up the database and the uploads into `/var/backups/agora` (`agora/vps/backup.sh`). If the server itself is lost, those backups are lost with it. So the same script can also send each night's backup to **object storage** in the same Infomaniak Public Cloud project: a storage space for files, separate from the server, that speaks the same language as Amazon's S3. The tool that sends it is **rclone**, a well known copying program that comes with Ubuntu (`agora/vps/offsite-backup.sh`).
+Every night at 02:30 the server backs up the database and the uploads into `/var/backups/agora` (`agora/vps/backup.sh`). If the server itself is lost, those backups are lost with it. So the same script can also send each night's backup away from the server, to one of two places:
 
-It is off until the settings file `/etc/agora/offsite-backup.conf` exists. Without it, the backup works as before and writes one line in its log: "Off-server copy: not set up".
+- **kDrive** (7BP's file storage at Infomaniak). This is the short way: it uses the key Agora already has. See "Off-server backups in kDrive" right below.
+- **Object storage** in the same Public Cloud project (S3), described after that. It needs new storage keys.
+
+Without the settings file `/etc/agora/offsite-backup.conf` nothing is sent, and the backup writes one line in its log: "Off-server copy: not set up".
+
+### Off-server backups in kDrive
+
+**What is stored**, in a kDrive folder of its own, one file per night:
+
+- A **full** file every 7 days (`OFFSITE_FULL_EVERY_DAYS`): the database, the server's settings files and all uploads.
+- A **changes** file on the other nights: the database, the settings files, and only the uploads that are new or changed since that full file. So a restore needs at most two files, and uploads are not sent again every night. A week was chosen over a month so that something a member deleted disappears from the backups sooner.
+- Every file is encrypted on the server before it leaves (the standard tool `gpg`, AES256 with a check that refuses a changed or cut off file). The names hold only the date and time.
+- Nights are kept for 30 days (`OFFSITE_KEEP_DAYS`). A full file is kept as long as one of those nights needs it, so the oldest data is at most about 37 days old. Removed files go to kDrive's bin, which empties itself after a while (kDrive's own setting); until then they still take space.
+- Each file is checked (its size in kDrive) before the night counts as done. Nothing old is removed when the new copy failed.
+
+**Where the folder must be.** Outside the folder with the circles' files (`AGORA_KDRIVE_ROOT_FOLDER_ID`), because members see that one. The script refuses a folder that is, is inside, or holds the circles' folder, and Agora's Files pages never show the backup folder even if someone moves it into a circle's folder later. Do not move it there anyway.
+
+**Switching it on** (once, about 10 minutes; do this after the server has been updated):
+
+1. In kDrive, make a new folder, for example `Agora backups`, **not inside** the `Agora` folder. Open it: the number at the end of the address (`.../files/1234`) is its number. Share it with nobody who does not need it.
+2. Choose an encryption password of at least 20 characters, for example five random words, and **put it in your password manager first**. Without it nobody can ever read the copies, also not you.
+3. On the server, make the settings file:
+   ```
+   sudo install -m 640 -o root -g agora /etc/agora/offsite-backup.conf.example /etc/agora/offsite-backup.conf
+   sudo nano /etc/agora/offsite-backup.conf
+   ```
+   Change three lines, then save with Ctrl-O, Enter, and close with Ctrl-X:
+   ```
+   OFFSITE_TARGET=kdrive
+   OFFSITE_KDRIVE_FOLDER_ID=<the number of step 1>
+   OFFSITE_PASSWORD=<the password of step 2>
+   ```
+4. Test it, send the first copy, and look at the result:
+   ```
+   sudo -u agora bash /srv/agora/agora/vps/offsite-backup.sh check
+   sudo systemctl start agora-backup
+   sudo journalctl -u agora-backup -n 5
+   ```
+   The last lines should say "Off-server copy: done for ...". `offsite-backup.sh list` shows what is stored.
+
+If a night's copy fails, the backup on the server is still complete and `sudo systemctl status agora-backup` shows "failed" with the reason. The server needs free disk space about the size of all uploads to make a full file.
+
+**Restoring onto a new, empty server.** You need the encryption password and your kDrive login.
+
+1. Make a new instance as in "Going online" (steps 3 and 4), point Agora's address at it, and switch the old server off if it still runs.
+2. Set it up: `sudo bash setup-server.sh <Agora's address>`. Then stop the nightly backup, so the empty server does not add a copy of nothing: `sudo systemctl stop agora-backup.timer`.
+3. In the Infomaniak Manager, make a new kDrive key (step 1 of "Files in kDrive", "Setting it up"). Note the drive number and the backup folder's number (the addresses in kDrive show both).
+4. Make the settings file as in step 3 above, and fill in two more lines:
+   ```
+   OFFSITE_KDRIVE_TOKEN=<the new key>
+   OFFSITE_KDRIVE_DRIVE_ID=<the drive number>
+   ```
+5. Fetch the newest night (add a date such as `2026-12-19` at the end for an older one):
+   ```
+   sudo -u agora bash /srv/agora/agora/vps/offsite-backup.sh fetch /var/backups/agora/restore
+   ```
+6. Continue with steps 5 to 10 of "Restoring onto a new server" below (stop Agora, put back the database, the uploads and the settings, start). Step 9 starts the nightly backup again.
+7. Remove the two lines of step 4 from the settings file again.
+
+**If only the password and the kDrive login are left** (no server, no script): open the backup folder in kDrive in your browser and download the newest file. If its name says `changes-<date>-<time>`, also download the `full` file with that date and time. On any computer with `gpg` (a Mac: `brew install gnupg`), for each file:
+
+```
+gpg --output night.tar --decrypt agora-offsite-....tar.gpg
+mkdir night && tar -xf night.tar -C night
+```
+
+`gpg` asks for the password. You then have `database.dump` (from the newest file; restore it with `pg_restore`), `settings/` and `uploads/`. For a changes file, unpack the full file into one folder and the changes file into another, then copy the second `uploads/` over the first. `files.json` in the newest file lists exactly which uploads existed that night.
+
+### Off-server backups in object storage (S3)
+
+The same script can send each night's backup to **object storage** in the same Infomaniak Public Cloud project: a storage space for files, separate from the server, that speaks the same language as Amazon's S3. The tool that sends it is **rclone**, a well known copying program that comes with Ubuntu (`agora/vps/offsite-backup.sh`).
 
 **What is stored**, in a container (S3 says "bucket") called `agora-backups`:
 
@@ -891,7 +961,7 @@ It is off until the settings file `/etc/agora/offsite-backup.conf` exists. Witho
 
 **What it costs.** Infomaniak charges about CHF 0.011 per GB per month for object storage (CHF 0.000015 per GB per hour on its price page), and sending data in is free. Agora's database is small (a few MB to some tens of MB), so 30 nights plus the uploads are likely a few GB: well under CHF 1 a month. Check the current price at infomaniak.com, Public Cloud, Prices.
 
-### Switching it on (once, about 15 minutes)
+#### Switching it on (once, about 15 minutes)
 
 You do this yourself; nobody else needs to see the keys or the password.
 
@@ -926,7 +996,7 @@ You do this yourself; nobody else needs to see the keys or the password.
 
 If a night's copy fails (for example the storage cannot be reached), the backup on the server is still complete, and `sudo systemctl status agora-backup` shows "failed" with the reason. The next night tries again. Updates (`update.sh`) make a backup on the server only and do not wait for the copy.
 
-### Restoring onto a new server
+#### Restoring onto a new server
 
 For when the server is lost or broken beyond repair. You need the two storage keys and the encryption password from your password manager.
 

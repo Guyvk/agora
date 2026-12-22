@@ -444,6 +444,16 @@ describe('Agora: off-server backup to kDrive', function () {
     expect(kdrive.calls.filter(c => !c.call.startsWith('GET'))).to.have.length(0)
   })
 
+  it('says plainly when the folder number is wrong or the folder is in the bin', async () => {
+    night(daysAgo(0), { 'a.txt': 'a' })
+    writeConf({ OFFSITE_KDRIVE_FOLDER_ID: 999 })
+    await fails(/no folder with number 999/, 'upload', daysAgo(0))
+    writeConf()
+    kdrive.files[FOLDER].status = 'trashed'
+    await fails(/in the bin/, 'upload', daysAgo(0))
+    expect(kdrive.calls.filter(c => !c.call.startsWith('GET'))).to.have.length(0)
+  })
+
   it('does nothing without a settings file', async () => {
     fs.rmSync(conf)
     expect(await works('upload')).to.contain('not set up')
