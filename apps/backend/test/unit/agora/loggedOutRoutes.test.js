@@ -208,9 +208,10 @@ describe('Agora: nothing without logging in', function () {
     it('answers the same whether or not something is there', async () => {
       const urls = [
         '/', '/nothing', '/noo/nothing', `/noo/group/${group.get('slug')}/murmurations`, '/noo/group/no-such-circle/murmurations',
-        `/noo/agora/library/file/1/plan.pdf`, '/noo/admin/kue', '/noo/admin/kue/api/jobs/0..100/asc.js', '/noo/oauthx',
+        '/noo/agora/library/file/1/plan.pdf', '/noo/admin/kue', '/noo/admin/kue/api/jobs/0..100/asc.js', '/noo/oauthx',
         '/NOO/EXPORT/GROUP', '/noo/graphqlx'
       ]
+      expect((await ask('GET', '/noo/uploads/anything.png')).status).to.equal(401) // uploads have their own check
       for (const url of urls) {
         const answer = await ask('GET', url)
         expect([url, answer.status, answer.body]).to.deep.equal([url, 401, 'Unauthorized'])
@@ -305,7 +306,7 @@ describe('Agora: nothing without logging in', function () {
     })
 
     it('a join link: only the name of its circle', async () => {
-      const answer = await graphql(`{ group(slug: "closed-circle", accessCode: "JoinMe12") { name slug memberCount } checkInvitation(accessCode: "JoinMe12") { valid } }`)
+      const answer = await graphql('{ group(slug: "closed-circle", accessCode: "JoinMe12") { name slug memberCount } checkInvitation(accessCode: "JoinMe12") { valid } }')
       expect(answer.json.data.group).to.deep.equal({ name: group.get('name'), slug: 'closed-circle', memberCount: null })
       expect(answer.json.data.checkInvitation).to.deep.equal({ valid: true })
     })
@@ -363,7 +364,7 @@ describe('Agora: nothing without logging in', function () {
       const headers = { Cookie: cookie }
       const urls = [
         '/noo/agora/this-week', '/noo/agora/calendar/api/me', '/noo/agora/tasks/api/mine', '/noo/agora/help/api/mine',
-        '/noo/agora/contacts/api/list', `/noo/agora/library/circles/closed-circle/items`, '/noo/mobile/auto-update-info'
+        '/noo/agora/contacts/api/list', '/noo/agora/library/circles/closed-circle/items', '/noo/mobile/auto-update-info'
       ]
       for (const url of urls) {
         const answer = await ask('GET', url, { headers })
