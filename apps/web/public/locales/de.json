@@ -3707,5 +3707,16 @@
   "Build page": "Build-Seite",
   "The Build page is off: AGORA_BUILD_CIRCLE is not set.": "Die Build-Seite ist aus: AGORA_BUILD_CIRCLE ist nicht gesetzt.",
   "On for the circle {{circle}}": "An für den Kreis {{circle}}",
-  "On for the circle {{circle}}, but AGORA_GITHUB_BOARD_TOKEN is not set": "An für den Kreis {{circle}}, aber AGORA_GITHUB_BOARD_TOKEN ist nicht gesetzt"
+  "On for the circle {{circle}}, but AGORA_GITHUB_BOARD_TOKEN is not set": "An für den Kreis {{circle}}, aber AGORA_GITHUB_BOARD_TOKEN ist nicht gesetzt",
+  "No description yet": "Noch keine Beschreibung",
+  "Led by {{names}}": "Geleitet von {{names}}",
+  "Next meeting": "Nächstes Treffen",
+  "Ask to join": "Beitritt anfragen",
+  "Request sent": "Anfrage gesendet",
+  "By invitation": "Nur mit Einladung",
+  "Search circles": "Kreise suchen",
+  "No circles match your search.": "Kein Kreis passt zu deiner Suche.",
+  "There are no circles yet.": "Es gibt noch keine Kreise.",
+  "Only members of the 7BP Home can see this page.": "Nur Mitglieder von 7BP Home können diese Seite sehen.",
+  "The list of circles could not be loaded. Please try again later.": "Die Liste der Kreise konnte nicht geladen werden. Bitte versuche es später noch einmal."
 }

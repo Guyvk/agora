@@ -3707,5 +3707,16 @@
   "Build page": "बिल्ड पेज",
   "The Build page is off: AGORA_BUILD_CIRCLE is not set.": "बिल्ड पेज बंद है: AGORA_BUILD_CIRCLE सेट नहीं है।",
   "On for the circle {{circle}}": "सर्कल {{circle}} के लिए चालू",
-  "On for the circle {{circle}}, but AGORA_GITHUB_BOARD_TOKEN is not set": "सर्कल {{circle}} के लिए चालू, लेकिन AGORA_GITHUB_BOARD_TOKEN सेट नहीं है"
+  "On for the circle {{circle}}, but AGORA_GITHUB_BOARD_TOKEN is not set": "सर्कल {{circle}} के लिए चालू, लेकिन AGORA_GITHUB_BOARD_TOKEN सेट नहीं है",
+  "No description yet": "अभी कोई विवरण नहीं",
+  "Led by {{names}}": "नेतृत्व: {{names}}",
+  "Next meeting": "अगली बैठक",
+  "Ask to join": "जुड़ने का अनुरोध करें",
+  "Request sent": "अनुरोध भेजा गया",
+  "By invitation": "केवल निमंत्रण से",
+  "Search circles": "सर्कल खोजें",
+  "No circles match your search.": "आपकी खोज से कोई सर्कल मेल नहीं खाता।",
+  "There are no circles yet.": "अभी कोई सर्कल नहीं है।",
+  "Only members of the 7BP Home can see this page.": "यह पेज केवल 7BP Home के सदस्य देख सकते हैं।",
+  "The list of circles could not be loaded. Please try again later.": "सर्कलों की सूची लोड नहीं हो सकी। कृपया बाद में फिर कोशिश करें।"
 }
