@@ -96,3 +96,6 @@ apps/backend/.agora-uploads/
 build-plan.md
 CLAUDE.local.md
 ideas-from-iberozoa.md
+
+# Agora: local Redis data file, never committed
+dump.rdb
