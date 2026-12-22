@@ -55,9 +55,13 @@ describe('Agora task suggestions', () => {
     return { event: ev, minutesPost: mp, sessionId }
   }
 
+  let realClassMethod
   before(async () => {
     await setup.clearDb()
     TaskNotify.setSender(async options => { sent.push(options); return true })
+    // The "you are on a task" email waits in the queue until the time to undo has passed: here it runs at once
+    realClassMethod = Queue.classMethod
+    Queue.classMethod = async (className, methodName, data) => { if (className === 'AgoraTaskMail') setTimeout(() => global[className][methodName](data), 0) }
     const user = (name, email) => new User({ name, email, active: true }).save()
     amara = await user('Amara', 'amara@sugg.test')
     hana = await user('Hana', 'hana@sugg.test')
@@ -88,7 +92,10 @@ describe('Agora task suggestions', () => {
     ;({ minutesPost, sessionId: session } = await makeMinutes({ name: 'Weekly', participants: [hana, mariam, zenab], guests: ['Gina'] }))
   })
 
-  after(() => TaskNotify.setSender(null))
+  after(() => {
+    TaskNotify.setSender(null)
+    Queue.classMethod = realClassMethod
+  })
 
   describe('making suggestions from minutes', () => {
     it('matches names to people in the meeting, never guests, and handles "Everyone"', async () => {

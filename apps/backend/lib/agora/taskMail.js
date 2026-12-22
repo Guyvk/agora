@@ -33,8 +33,13 @@ async function send ({ byUserId, many = false, items = [] } = {}) {
 
 /** Queues the email. If the queue does not answer, it goes out now. Never throws. */
 function later (payload) {
-  return Promise.resolve()
-    .then(() => Queue.classMethod('AgoraTaskMail', 'send', payload, MAIL_DELAY_MS))
+  let queued
+  try {
+    queued = Promise.resolve(Queue.classMethod('AgoraTaskMail', 'send', payload, MAIL_DELAY_MS))
+  } catch (err) {
+    queued = Promise.reject(err)
+  }
+  return queued
     .catch(err => {
       console.error('Agora tasks: the email could not be queued, sending it now:', err && err.message)
       return send(payload)
