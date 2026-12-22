@@ -222,6 +222,11 @@ Started from Hylo's `dev` branch at commit `58f7666` (10 October 2026).
 | `apps/backend/migrations/schema.sql` (tasks from minutes) | The two suggestion tables: `agora_task_suggestions` and `agora_task_suggestion_people` |
 | `apps/backend/api/models/MeetingSession.js`, `apps/backend/api/services/MeetingMinutes.js`, `apps/backend/lib/agora/library.js`, `apps/backend/lib/agora/mailer.js` (tasks from minutes) | The assistant is asked for `who` as a list, a real date and the project of each action; the open projects go into its prompt; after the minutes post is made the action points become suggested tasks (in a try block, so the minutes are never held up); two new email texts (one for add all lists several tasks) |
 | `apps/web/public/locales/*.json` (tasks from minutes) | The texts of the Action points box, "From the minutes, for you" and "Open tasks from last time", in every language (translations still to be checked) |
+| `apps/web/src/routes/PostDetail/PostDetail.js` (after a meeting) | One import and one line at the top of a meeting's page that mounts `MeetingFollowUp`: "The minutes are being written", then the action points with one-click answers and Undo |
+| `apps/web/src/routes/AuthLayoutRouter/components/GlobalNav/GlobalNav.jsx` (after a meeting) | A small number on the My tasks button: action points from minutes that wait for me |
+| `apps/backend/config/routes.js` (after a meeting) | Addresses for "I'll do it", "Dismiss the rest", Undo, the number of waiting points and what a meeting's page shows |
+| `apps/backend/api/models/MeetingSession.js` (after a meeting) | The action points are stored before the meeting is marked closed, so the meeting's page never sees minutes whose action points are still coming |
+| `apps/web/public/locales/*.json` (after a meeting) | The new texts in every language (translations still to be checked) |
 
 ## Files that are new
 
@@ -284,6 +289,7 @@ Started from Hylo's `dev` branch at commit `58f7666` (10 October 2026).
 - `apps/backend/migrations/20261029120000_add_agora_claim_proposals.js`, `apps/web/src/agora/claim/ProposedProfileBanner.jsx`, `apps/web/src/agora/claim/ProposedProfileBanner.test.js` (propose a profile to a member)
 - `apps/backend/migrations/20261109120000_add_agora_tasks.js`, `apps/backend/lib/agora/tasks.js`, `apps/backend/api/controllers/AgoraTasksController.js`, `apps/backend/test/unit/agora/tasks.test.js` (tasks in a circle, optionally in a project: status columns, assignees, due date, comments; server only, no screen yet)
 - `apps/backend/migrations/20261110120000_add_agora_task_suggestions.js`, `apps/backend/lib/agora/minutesActions.js`, `taskSuggestions.js`, `taskNotify.js`, `tasksFromMinutes.js`, `apps/backend/scripts/agora-tasks-from-minutes.js`, `apps/backend/test/unit/agora/minutesActions.test.js`, `taskSuggestions.test.js`, `apps/web/src/agora/tasks/MinutesActionPoints.jsx`, `MinutesTasksForYou.jsx`, `OpenTasksFromLastTime.jsx`, `PostTaskBlocks.jsx`, `MinutesTasks.test.js` (tasks suggested by meeting minutes, part 4 of tasks)
+- `apps/backend/lib/agora/taskMail.js`, `apps/backend/api/services/AgoraTaskMail.js` (the "you are on a task" email waits until the time to undo has passed), `apps/backend/test/unit/agora/actionPoints.test.js`, `apps/web/src/agora/tasks/ActionPointRow.jsx`, `MeetingFollowUp.jsx`, `MeetingFollowUp.test.js`, `usePointActions.js`, `useWaitingPoints.js` (answering action points right after a meeting)
 
 ## Hylo sync of 3 November 2026
 

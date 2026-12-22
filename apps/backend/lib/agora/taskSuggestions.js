@@ -578,7 +578,7 @@ async function meetingState (userId, eventPostId, now = Date.now()) {
 
   const recent = s => now - new Date(s.ended_at).getTime() < NO_POINTS_DAYS * 86400000
   const found = await newestWithMinutes(sessions)
-  const hasPoints = found ? Boolean(await knex()('agora_task_suggestions').where({ minutes_post_id: found.minutes_post_id }).first('id')) : false
+  const hasPoints = Boolean(found && await knex()('agora_task_suggestions').where({ minutes_post_id: found.minutes_post_id }).first('id'))
   // A late or silent newest meeting is said plainly, unless an older one still has points to answer
   if (late || (silent && recent(latest))) {
     const openPoint = found && await knex()('agora_task_suggestions').where({ minutes_post_id: found.minutes_post_id, status: 'open' }).first('id')

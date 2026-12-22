@@ -85,8 +85,8 @@ export default function ActionPointRow ({ s, actions, notMine = false, children 
       )}
       {open && (s.canDecide || s.canTake) && (
         <div className='flex flex-wrap items-center gap-2'>
-          {s.canTake && <Button type='button' disabled={actions.busy} onClick={() => actions.take(s)}>{t('I\'ll do it')}</Button>}
-          {s.canDecide && <Button type='button' variant={s.canTake ? 'outline' : undefined} disabled={actions.busy} onClick={() => actions.add(s, changes)}>{t('Add as task')}</Button>}
+          {s.canTake && <Button type='button' variant='secondary' disabled={actions.busy} onClick={() => actions.take(s)}>{t('I\'ll do it')}</Button>}
+          {s.canDecide && <Button type='button' variant={s.canTake ? 'outline' : 'secondary'} disabled={actions.busy} onClick={() => actions.add(s, changes)}>{t('Add as task')}</Button>}
           {s.canDecide && <Button type='button' variant='outline' disabled={actions.busy} onClick={() => actions.dismiss(s)}>{t('Not a task')}</Button>}
           {s.canDecide && <button type='button' className={quietClasses} aria-expanded={changing} onClick={toggle}>{t('Change')}</button>}
           {notMine && <button type='button' className={quietClasses} disabled={actions.busy} onClick={() => actions.notMine(s)}>{t('Not mine')}</button>}

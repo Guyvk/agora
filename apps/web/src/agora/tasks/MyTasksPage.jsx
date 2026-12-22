@@ -168,7 +168,10 @@ export default function MyTasksPage () {
           if (point && point.taskPeople && !point.taskPeople.some(p => p.me)) return
           setTasks(list => (list ? [...list.filter(x => x.id !== task.id), task] : list))
         }}
-        onRemoved={ids => { setTasks(list => (list ? list.filter(x => !ids.includes(x.id)) : list)); if (ids.includes(selectedId)) setSelectedId(null) }}
+        onRemoved={ids => {
+          setTasks(list => (list ? list.filter(x => !ids.includes(x.id)) : list))
+          if (ids.includes(selectedId)) setSelectedId(null)
+        }}
       />
       {error && <p role='alert' className='m-0 text-sm text-destructive'>{error}</p>}
       {loadError && <p role='alert' className='m-0 text-destructive'>{loadError}</p>}

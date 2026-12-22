@@ -10,7 +10,7 @@ function stack () {
   if (!el) {
     el = document.createElement('div')
     el.id = 'agora-undo'
-    el.className = 'fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-max max-w-[calc(100vw-2rem)]'
+    el.className = 'fixed bottom-4 left-1/2 -translate-x-1/2 z-[1000] flex flex-col gap-2 w-max max-w-[calc(100vw-2rem)]'
     document.body.appendChild(el)
   }
   return el
