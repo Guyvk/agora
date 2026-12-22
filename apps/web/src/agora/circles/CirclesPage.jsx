@@ -3,7 +3,7 @@
  * you may see, your own first, circles inside circles under their parent. The
  * server decides who sees what (apps/backend/lib/agora/circles.js).
  */
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useLocation, useParams } from 'react-router-dom'
 import { CircleDot } from 'lucide-react'
@@ -46,8 +46,11 @@ export default function CirclesPage () {
   }, [setHeaderDetails, t, panelOpen])
 
   // Loaded again when the panel closes, so a new request or membership shows at once
+  const asked = useRef(false)
   useEffect(() => {
-    if (panelOpen) return undefined
+    // Also loads once when the panel's own address is opened directly
+    if (panelOpen && asked.current) return undefined
+    asked.current = true
     let stopped = false
     setFailed(false)
     loadCircles()

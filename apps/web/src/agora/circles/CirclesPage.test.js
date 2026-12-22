@@ -124,6 +124,12 @@ describe('Agora circles', () => {
     expect(await screen.findByText('Only members of the 7BP Home can see this page.')).toBeTruthy()
   })
 
+  it('loads the list also when the panel address is opened directly', async () => {
+    fakeServer({ agoraCircles: { slug: '7bp', name: '7BP', circles: [circle('free')] } })
+    show(<CirclesPage />, '/groups/7bp/circles/group/free')
+    expect(await screen.findByTestId('agora-circle-free')).toBeTruthy()
+  })
+
   it('has a menu line in the 7BP Home only', async () => {
     resetMainCircleCache()
     fakeServer({ agoraMainCircle: { id: '1', slug: '7bp', name: '7BP', avatarUrl: null, circles: [] } })

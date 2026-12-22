@@ -343,3 +343,10 @@ New files: `apps/backend/lib/agora/chatThreads.js` and its test `apps/backend/te
 - `apps/backend/api/models/post/createPost.js`: the pushes of a new post are now waited for, and a failed push is logged instead of lost, because a private room first looks up its members.
 - `apps/web/src/agora/rooms/RoomHeaderControls.jsx`: "Add people" for the room's steward, opening `AddRoomPeopleDialog.jsx`.
 - `apps/web/public/locales/*.json`: new keys `agoraRooms.addPeople*` (non-English texts written by Claude, please check).
+
+## Circles page (December 2026)
+
+- `apps/backend/api/graphql/makeSchema.js`: adds Agora's `agoraCircles` query for logged-in people (new files `api/graphql/agora/circles.js` and `circles.graphql`; who sees what is in `lib/agora/circles.js`).
+- `apps/web/src/routes/AuthLayoutRouter/AuthLayoutRouter.js`: the `circles` page inside a circle, and Hylo's circle panel (`GroupDetail`) can open over it.
+- `apps/web/src/routes/AuthLayoutRouter/components/ContextMenu/ContextMenu.jsx`: the Circles line in the menu of the 7BP Home (an import and one block).
+- `apps/web/public/locales/*.json`: the words of the Circles page (German, Spanish, French, Hindi and Portuguese written by Claude, to be checked by a native speaker).

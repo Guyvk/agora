@@ -41,7 +41,7 @@ export function shortText (purpose, description, max = DESCRIPTION_LENGTH) {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/[*_#`]+/g, '')
+    .replace(/\*\*|__|`/g, '')
     .replace(/\s+/g, ' ')
     .trim()
   const text = plain(purpose) || plain(description)
