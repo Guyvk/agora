@@ -76,6 +76,7 @@ import classes from './ContextMenu.module.scss'
 import PlaybookMenuLink from '@/agora/playbook/PlaybookMenuLink' // Agora: the playbook page of a group
 import AskMenuLink from '@/agora/ask/AskMenuLink' // Agora: the Ask tab of a circle
 import TasksMenuLink from '@/agora/tasks/TasksMenuLink' // Agora: the Tasks page of a circle
+import CirclesMenuLink from '@/agora/circles/CirclesMenuLink' // Agora: the Circles page of the 7BP Home
 import BuildMenuLink from '@/agora/buildboard/BuildMenuLink' // Agora: the Build page of one circle
 
 /** Small orange unread dot shown when a typed view has new posts. */
@@ -977,6 +978,8 @@ export default function ContextMenu (props) {
       {/* When the sticky alerts exist they carry the mt-auto (they must be a
           direct flex child for their sticky pinning to span the whole card) */}
       <div className={stickyAlertsSection ? undefined : 'mt-auto'}>
+        {/* Agora: every circle on one page, in the 7BP Home only */}
+        {isGroupContext && !isEditing && !showingSpaceMenu && group?.slug && <CirclesMenuLink group={group} />}
         {/* Agora: the Tasks page of the circle (not of a space). Members only. */}
         {isGroupContext && !isEditing && !showingSpaceMenu && group?.slug && (
           <TasksMenuLink groupSlug={group.slug} isMember={myMemberships.some(m => String(m.group?.id) === String(group.id))} />

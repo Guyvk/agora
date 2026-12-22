@@ -794,6 +794,12 @@ Every list has a calm text when it is empty ("No meetings this week").
 
 Tests: backend `DATABASE_URL=postgres://$USER@localhost:5432/agora_test yarn test test/unit/agora/thisWeek.test.js` (empties that database), web `cd apps/web && yarn test --watchAll=false --testPathPattern=agora/thisWeek`. The new words are in all six language files in English, to be translated.
 
+### Circles page (every circle on one page)
+
+The menu of the 7BP Home has a line "Circles" (`/groups/7bp/circles`), for members of the 7BP Home. It lists every circle with its picture, name, purpose or description (shortened), who leads it, the number of members, the next meeting (in the viewer's own time zone) and one button: Open, Join, Ask to join, Request sent or "By invitation". Your own circles come first, circles inside circles sit under their parent, and there is a search box from nine circles on. Join and Ask to join open Hylo's own panel for the circle, with its join questions and agreements.
+
+**Who sees what** is decided on the server (`apps/backend/lib/agora/circles.js`) with Hylo's own rules: a circle you may not see is not listed at all, and a meeting shows only when you may see that post (you are in a circle it is in, or it is for all of 7BP). **Who leads** means the active members with a steward role in the circle (Administrator, Moderator or another role that may manage it; Hosts are not listed). The Administrator role that Agora admins get everywhere by themselves does not count. If nobody is left, the maker of the circle is shown, if still a member. The menu line is part of the menu itself, like Tasks, so it needs no data change and cannot be removed per circle. The web code is in `apps/web/src/agora/circles/`. Tests: `test/unit/agora/circles.test.js` (backend) and `--testPathPattern=agora/circles` (web).
+
 ## Proposals in the 7BP Home
 
 The 7BP Home has a menu item **Proposals**: a custom view that shows every post in the main circle with the topic #proposals. The living Agora proposal ("Agora: what we are building and how it is run") is one such post, written by Guy, where members comment. Its text is kept in a plain HTML file outside the repo and updated each time the proposal changes; updating the post keeps its comments.

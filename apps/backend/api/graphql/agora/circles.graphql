@@ -1,0 +1,46 @@
+# Agora: the Circles page of the 7BP Home. See lib/agora/circles.js.
+# Added to Hylo's schema in api/graphql/makeSchema.js.
+
+type AgoraCircles {
+  # The main circle
+  slug: String
+  name: String
+  # Every circle this person may see, flat; parentId says which one it sits in
+  circles: [AgoraCircle]
+}
+
+type AgoraCircle {
+  id: ID
+  slug: String
+  name: String
+  avatarUrl: String
+  # Short plain text of the purpose or description, '' when there is none
+  text: String
+  parentId: ID
+  memberCount: Int
+  leads: [AgoraCircleLead]
+  nextMeeting: AgoraCircleMeeting
+  isMember: Boolean
+  # May change the circle's settings
+  canEdit: Boolean
+  # open, join, request, requested or invitation
+  state: String
+}
+
+type AgoraCircleLead {
+  id: ID
+  name: String
+  avatarUrl: String
+}
+
+type AgoraCircleMeeting {
+  id: ID
+  title: String
+  startsAt: String
+  endsAt: String
+}
+
+extend type Query {
+  # Null unless the person is logged in and a member of the main circle
+  agoraCircles: AgoraCircles
+}

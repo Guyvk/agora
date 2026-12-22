@@ -208,6 +208,7 @@ import makeSubscriptions from './makeSubscriptions'
 import { agoraPlaybookTypeDefs, makeAgoraPlaybookQueries, makeAgoraPlaybookMutations } from './agora/playbook' // Agora: the playbook page
 import { agoraRoomsTypeDefs, makeAgoraRoomsQueries, makeAgoraRoomsMutations } from './agora/rooms' // Agora: room makers add circle members
 import { agoraMainCircleTypeDefs, makeAgoraMainCircleQueries } from './agora/mainCircle' // Agora: the 7BP Home look
+import { agoraCirclesTypeDefs, makeAgoraCirclesQueries } from './agora/circles' // Agora: the Circles page
 
 const schemaText = readFileSync(join(__dirname, 'schema.graphql')).toString()
 let modelToTypeMap
@@ -313,7 +314,7 @@ async function buildGraphqlSchema (req) {
     mixpanel.people.set(userId)
 
     allResolvers = {
-      Query: { ...makeAuthenticatedQueries({ fetchOne, fetchMany }), ...makeAgoraPlaybookQueries(), ...makeAgoraMainCircleQueries(), ...makeAgoraRoomsQueries() }, // Agora: the playbook page
+      Query: { ...makeAuthenticatedQueries({ fetchOne, fetchMany }), ...makeAgoraPlaybookQueries(), ...makeAgoraMainCircleQueries(), ...makeAgoraRoomsQueries(), ...makeAgoraCirclesQueries() }, // Agora: the playbook page
       Mutation: { ...makeMutations({ fetchOne }), ...makeAgoraPlaybookMutations(), ...makeAgoraRoomsMutations() }, // Agora: the playbook page
       Subscription: makeSubscriptions(),
 
@@ -342,7 +343,7 @@ async function buildGraphqlSchema (req) {
   }
 
   const schema = createSchema({
-    typeDefs: [schemaText, agoraPlaybookTypeDefs, agoraMainCircleTypeDefs, agoraRoomsTypeDefs], // Agora: the playbook page
+    typeDefs: [schemaText, agoraPlaybookTypeDefs, agoraMainCircleTypeDefs, agoraRoomsTypeDefs, agoraCirclesTypeDefs], // Agora: the playbook page
     resolvers: Object.assign(allResolvers, resolvers)
   })
   schema[SCHEMA_LOADERS] = loaders
