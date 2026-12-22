@@ -1,149 +1,85 @@
 /**
- * Agora: the "Action points" box under a minutes post. Each action point of the meeting is a
- * SUGGESTED task: nothing lands on anyone's list until the person named, the host of the
- * meeting or a steward adds it ("Add as task") or says it is no task ("Not a task"). The host
- * and stewards also get "Add all". People, due date and project can be changed before adding.
- * Added rows show "Task added", a link to the task on the circle's Tasks page and whether
- * it is done. Hidden when the post is not a minutes post, has no action points or the
- * viewer is not in the circle. Server part: /noo/agora/tasks/api/suggestions.
- * Props: postId
+ * Agora: the action points of a meeting's minutes. Each one is a SUGGESTED task: nothing lands
+ * on anyone's list until the person named, the host of the meeting or a steward adds it, or a
+ * member takes one that names nobody. The host and stewards also get "Add all" and "Dismiss
+ * the rest". Shown under the minutes post, and on the meeting's own page (onMeetingPage),
+ * where it becomes one quiet line once every point is answered. Hidden when the post is not a
+ * minutes post or the viewer is not in the circle; under the minutes also when there are no
+ * action points. Server part: /noo/agora/tasks/api/suggestions.
+ * Props: postId (the minutes post), onMeetingPage, minutesUrl
  */
 import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import Button from 'components/ui/button'
-import { circleTasksUrl, formatDay, tasksApi } from './api'
-import Avatars from './Avatars'
+import { tasksApi } from './api'
+import ActionPointRow from './ActionPointRow'
+import UndoToasts from './UndoToasts'
+import usePointActions from './usePointActions'
 
-const fieldClasses = 'h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-
-/** People chips with a remove button and an "Add person" list. */
-function PeoplePicker ({ ids, members, onChange, label }) {
-  const { t } = useTranslation()
-  const byId = Object.fromEntries(members.map(m => [String(m.id), m]))
-  const free = members.filter(m => !ids.includes(String(m.id)))
-  return (
-    <span className='inline-flex flex-wrap items-center gap-1'>
-      {ids.map(id => (
-        <span key={id} className='inline-flex items-center gap-1 rounded-full bg-selected px-2 py-0.5 text-xs text-foreground'>
-          {byId[id] ? byId[id].name : id}
-          <button type='button' aria-label={t('Remove {{name}}', { name: byId[id] ? byId[id].name : id })} onClick={() => onChange(ids.filter(x => x !== id))}>×</button>
-        </span>
-      ))}
-      {free.length > 0 && (
-        <select className={fieldClasses} aria-label={label} value='' onChange={e => e.target.value && onChange([...ids, e.target.value])}>
-          <option value=''>{t('Add a person')}</option>
-          {free.map(m => <option key={m.id} value={String(m.id)}>{m.name}</option>)}
-        </select>
-      )}
-    </span>
-  )
-}
-
-function Row ({ s, meta, busy, onAdd, onDismiss }) {
-  const { t } = useTranslation()
-  const [ids, setIds] = useState(() => s.people.filter(p => p.status !== 'declined').map(p => String(p.id)))
-  const [due, setDue] = useState(s.dueDate || '')
-  const [projectId, setProjectId] = useState(s.projectId ? String(s.projectId) : '')
-  const open = s.status === 'open'
-  const taskLink = s.taskId ? circleTasksUrl(s.groupSlug, s.taskId) : null
-  return (
-    <li className='rounded-md border border-border bg-card p-3 flex flex-col gap-2' data-testid='action-point' data-suggestion-id={s.id}>
-      <p className='m-0 font-semibold text-foreground break-words'>{s.what}</p>
-      {open && s.canDecide
-        ? (
-          <div className='flex flex-wrap items-center gap-2 text-sm'>
-            <PeoplePicker ids={ids} members={meta ? meta.members : []} onChange={setIds} label={t('Add a person to {{what}}', { what: s.what })} />
-            <input type='date' className={fieldClasses} aria-label={t('Due date')} value={due} onChange={e => setDue(e.target.value)} />
-            <select className={fieldClasses} aria-label={t('Project')} value={projectId} onChange={e => setProjectId(e.target.value)}>
-              <option value=''>{t('No project')}</option>
-              {(meta ? meta.projects : []).map(p => <option key={p.id} value={String(p.id)}>{p.name}</option>)}
-            </select>
-          </div>
-          )
-        : (
-          <p className='m-0 flex flex-wrap items-center gap-2 text-sm text-muted-foreground'>
-            <Avatars people={s.people.filter(p => p.status !== 'declined')} max={4} />
-            <span>{s.people.filter(p => p.status !== 'declined').map(p => p.name).join(', ') || s.whoText || t('Nobody yet')}</span>
-            {s.dueDate && <span>{formatDay(s.dueDate)}</span>}
-            {s.projectName && <span>{s.projectName}</span>}
-          </p>
-          )}
-      {open && s.canDecide && (
-        <div className='flex flex-wrap gap-2'>
-          <Button type='button' disabled={busy} onClick={() => onAdd(s, { assigneeIds: ids, dueDate: due, projectId })}>{t('Add as task')}</Button>
-          <Button type='button' variant='outline' disabled={busy} onClick={() => onDismiss(s)}>{t('Not a task')}</Button>
-        </div>
-      )}
-      {open && !s.canDecide && <p className='m-0 text-xs text-muted-foreground'>{t('Waiting for a decision')}</p>}
-      {s.status === 'accepted' && (
-        <p className='m-0 text-sm text-foreground' data-testid='task-added'>
-          {t('Task added')}
-          {taskLink && <> {' - '}<Link to={taskLink} className='underline'>{t('Open the task')}</Link></>}
-          {' '}<span className='text-muted-foreground'>({s.taskStatus === 'done' ? t('done') : t('not done yet')})</span>
-        </p>
-      )}
-      {s.status === 'dismissed' && <p className='m-0 text-sm text-muted-foreground'>{t('Not a task')}</p>}
-    </li>
-  )
-}
-
-export default function MinutesActionPoints ({ postId }) {
+export default function MinutesActionPoints ({ postId, onMeetingPage = false, minutesUrl }) {
   const { t } = useTranslation()
   const [data, setData] = useState(null)
-  const [meta, setMeta] = useState(null)
-  const [error, setError] = useState(null)
-  const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     let cancelled = false
-    setData(null); setMeta(null)
+    setData(null)
     tasksApi(`/suggestions?minutesPostId=${encodeURIComponent(postId)}`)
       .then(d => { if (!cancelled) setData(d) })
       .catch(() => {})
     return () => { cancelled = true }
   }, [postId])
 
-  const groupId = data && data.suggestions.length ? data.suggestions[0].groupId : null
-  const decides = data && data.suggestions.some(s => s.canDecide)
-  useEffect(() => {
-    if (!groupId || !decides) return undefined
-    let cancelled = false
-    tasksApi(`/meta?groupId=${encodeURIComponent(groupId)}`).then(m => { if (!cancelled) setMeta(m) }).catch(() => {})
-    return () => { cancelled = true }
-  }, [groupId, decides])
+  const actions = usePointActions({
+    onSuggestions: list => setData(d => d && { ...d, suggestions: d.suggestions.map(x => list.find(n => n.id === x.id) || x) })
+  })
 
-  if (!data || !data.isMinutes || !data.suggestions.length) return null
+  if (!data || !data.isMinutes) return null
+  const suggestions = data.suggestions
+  const readMinutes = onMeetingPage && minutesUrl && <Link to={minutesUrl} className='underline'>{t('Read the full minutes')}</Link>
+  const open = suggestions.filter(s => s.status === 'open')
 
-  const replace = suggestion => setData(d => ({ ...d, suggestions: d.suggestions.map(x => x.id === suggestion.id ? suggestion : x) }))
-
-  const run = async fn => {
-    setBusy(true); setError(null)
-    try { await fn() } catch (e) { setError(e.message) } finally { setBusy(false) }
+  if (onMeetingPage && !open.length) {
+    const added = suggestions.filter(s => s.status === 'accepted').length
+    const not = suggestions.filter(s => s.status === 'dismissed').length
+    return (
+      <>
+        <p className='m-0 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground' data-testid='points-answered'>
+          <span>
+            {suggestions.length
+              ? [added > 0 && t('{{count}} tasks added', { count: added }), not > 0 && t('{{count}} not a task', { count: not })].filter(Boolean).join(', ')
+              : t('The minutes are ready.')}
+          </span>
+          {readMinutes}
+        </p>
+        <UndoToasts items={actions.toasts} />
+      </>
+    )
   }
+  if (!suggestions.length) return null
 
-  const add = (s, edits) => run(async () => {
-    const body = { assigneeIds: edits.assigneeIds, dueDate: edits.dueDate || null, projectId: edits.projectId || null }
-    replace((await tasksApi(`/suggestions/${s.id}/accept`, body)).suggestion)
-  })
-  const dismiss = s => run(async () => { replace((await tasksApi(`/suggestions/${s.id}/dismiss`, {})).suggestion) })
-  const addAll = () => run(async () => {
-    const res = await tasksApi('/suggestions/accept-all', { minutesPostId: postId })
-    res.suggestions.forEach(replace)
-  })
-
-  const canAddAll = data.canAcceptAll && data.suggestions.some(s => s.status === 'open' && s.people.some(p => p.status !== 'declined'))
+  // Points that name me come first; the order stays the same while answering
+  const ordered = [...suggestions.filter(s => s.forMe), ...suggestions.filter(s => !s.forMe)]
+  const canAddAll = data.canAcceptAll && open.some(s => s.people.some(p => p.status !== 'declined'))
+  const canDismissRest = data.canAcceptAll && open.length > 0
   return (
-    <section data-testid='action-points' aria-label={t('Action points')} className='mt-4 rounded-lg border border-border bg-card p-4 flex flex-col gap-3'>
+    <section data-testid='action-points' aria-label={t('Action points')} className={(onMeetingPage ? '' : 'mt-4 ') + 'rounded-lg border border-border bg-card p-3 sm:p-4 flex flex-col gap-3'}>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <h2 className='m-0 text-lg font-semibold text-foreground'>{t('Action points')}</h2>
-        {canAddAll && <Button type='button' variant='outline' disabled={busy} onClick={addAll}>{t('Add all')}</Button>}
+        {(canAddAll || canDismissRest) && (
+          <div className='flex flex-wrap gap-2'>
+            {canAddAll && <Button type='button' variant='outline' disabled={actions.busy} onClick={() => actions.addAll(postId)}>{t('Add all')}</Button>}
+            {canDismissRest && <Button type='button' variant='outline' disabled={actions.busy} onClick={() => actions.dismissRest(postId)}>{t('Dismiss the rest')}</Button>}
+          </div>
+        )}
       </div>
+      {readMinutes && <p className='m-0 text-sm'>{readMinutes}</p>}
       <p className='m-0 text-sm text-muted-foreground'>{t('These are suggestions. Nothing is added to anyone\'s list until the person, the host or a steward says yes.')}</p>
-      {error && <p role='alert' className='m-0 text-sm text-destructive'>{error}</p>}
+      {actions.error && <p role='alert' className='m-0 text-sm text-destructive'>{actions.error}</p>}
       <ul className='list-none p-0 m-0 flex flex-col gap-2'>
-        {data.suggestions.map(s => <Row key={s.id} s={s} meta={meta} busy={busy} onAdd={add} onDismiss={dismiss} />)}
+        {ordered.map(s => <ActionPointRow key={s.id} s={s} actions={actions} />)}
       </ul>
+      <UndoToasts items={actions.toasts} />
     </section>
   )
 }

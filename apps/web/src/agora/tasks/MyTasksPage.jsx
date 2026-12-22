@@ -162,7 +162,14 @@ export default function MyTasksPage () {
     <div className='w-full max-w-[1100px] mx-auto p-2 sm:p-4 flex flex-col gap-4'>
       <Helmet><title>{t('My tasks')}</title></Helmet>
       <h1 className='m-0 text-2xl font-semibold text-foreground'>{t('My tasks')}</h1>
-      <MinutesTasksForYou onAdded={task => setTasks(list => (list ? [...list.filter(x => x.id !== task.id), task] : list))} />
+      <MinutesTasksForYou
+        onAdded={(task, point) => {
+          // Changed to someone else before adding: then it is not one of my tasks
+          if (point && point.taskPeople && !point.taskPeople.some(p => p.me)) return
+          setTasks(list => (list ? [...list.filter(x => x.id !== task.id), task] : list))
+        }}
+        onRemoved={ids => { setTasks(list => (list ? list.filter(x => !ids.includes(x.id)) : list)); if (ids.includes(selectedId)) setSelectedId(null) }}
+      />
       {error && <p role='alert' className='m-0 text-sm text-destructive'>{error}</p>}
       {loadError && <p role='alert' className='m-0 text-destructive'>{loadError}</p>}
       {!tasks && !loadError && <Loading />}

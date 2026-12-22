@@ -1,65 +1,56 @@
 /**
  * Agora: "From the minutes, for you" at the top of My tasks: action points of meeting minutes
- * that name me and that I have not decided about yet. "Add to my tasks" makes the task with me
- * on it; "Not mine" takes me off the action point (the host and stewards can still decide
- * about it). Hidden when there is nothing. Server part: /noo/agora/tasks/api/suggestions/mine.
- * Props: onAdded(task), optional: called when a task was made, so the page can list it.
+ * that name me and that I have not answered yet, with the same one-click buttons as under the
+ * minutes, and "Not mine" (which takes me off; the host and stewards can still decide about
+ * it). Hidden when there is nothing. Server part: /noo/agora/tasks/api/suggestions/mine.
+ * Props: onAdded(task), onRemoved(taskIds), optional: a task was made, or undone again.
  */
 import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import Button from 'components/ui/button'
 import { formatDay, tasksApi } from './api'
+import ActionPointRow from './ActionPointRow'
+import UndoToasts from './UndoToasts'
+import usePointActions from './usePointActions'
 
-export default function MinutesTasksForYou ({ onAdded }) {
+const waiting = s => s.status === 'open' && s.people.some(p => p.me && p.status === 'suggested')
+
+export default function MinutesTasksForYou ({ onAdded, onRemoved }) {
   const { t } = useTranslation()
-  const [list, setList] = useState([])
-  const [busyId, setBusyId] = useState(null)
-  const [error, setError] = useState(null)
+  const [all, setAll] = useState([]) // answered ones stay here, so Undo puts them back in place
 
   useEffect(() => {
     let cancelled = false
-    tasksApi('/suggestions/mine').then(d => { if (!cancelled) setList(d.suggestions) }).catch(() => {})
+    tasksApi('/suggestions/mine').then(d => { if (!cancelled) setAll(d.suggestions) }).catch(() => {})
     return () => { cancelled = true }
   }, [])
 
-  if (!list.length) return null
-
-  const remove = id => setList(l => l.filter(x => x.id !== id))
-  const run = async (s, fn) => {
-    setBusyId(s.id); setError(null)
-    try { await fn() } catch (e) { setError(e.message) } finally { setBusyId(null) }
-  }
-  // No people sent: the server uses everyone named on the action point who has not said "not mine"
-  const add = s => run(s, async () => {
-    const res = await tasksApi(`/suggestions/${s.id}/accept`, {})
-    remove(s.id)
-    if (onAdded) onAdded(res.task)
+  const actions = usePointActions({
+    onSuggestions: list => setAll(a => a.map(x => list.find(n => n.id === x.id) || x)),
+    onTask: onAdded,
+    onTaskGone: onRemoved
   })
-  const notMine = s => run(s, async () => { await tasksApi(`/suggestions/${s.id}/not-mine`, {}); remove(s.id) })
 
+  const list = all.filter(waiting)
   return (
-    <section data-testid='minutes-for-you' aria-label={t('From the minutes, for you')} className='rounded-lg border border-border bg-card p-4 flex flex-col gap-2'>
-      <h2 className='m-0 text-base font-semibold text-foreground'>{t('From the minutes, for you')} <span className='font-normal text-muted-foreground'>{list.length}</span></h2>
-      {error && <p role='alert' className='m-0 text-sm text-destructive'>{error}</p>}
-      <ul className='list-none p-0 m-0 flex flex-col gap-2'>
-        {list.map(s => (
-          <li key={s.id} className='flex flex-wrap items-start justify-between gap-2 rounded-md border border-border px-3 py-2' data-testid='minutes-for-you-row'>
-            <div className='min-w-0'>
-              <p className='m-0 font-semibold text-foreground break-words'>{s.what}</p>
-              <p className='m-0 text-xs text-muted-foreground'>
-                <Link to={`/post/${s.minutesPostId}`} className='underline'>{s.meeting.title || t('the meeting')}</Link>
-                {s.meeting.date && <> {' - '}{formatDay(s.meeting.date)}</>}
-                {s.dueDate && <> {' - '}{t('Due')} {formatDay(s.dueDate)}</>}
-              </p>
-            </div>
-            <div className='flex gap-2'>
-              <Button type='button' disabled={busyId === s.id} onClick={() => add(s)}>{t('Add to my tasks')}</Button>
-              <Button type='button' variant='outline' disabled={busyId === s.id} onClick={() => notMine(s)}>{t('Not mine')}</Button>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <>
+      {(list.length > 0 || actions.error) && (
+        <section data-testid='minutes-for-you' aria-label={t('From the minutes, for you')} className='rounded-lg border border-border bg-card p-3 sm:p-4 flex flex-col gap-2'>
+          <h2 className='m-0 text-base font-semibold text-foreground'>{t('From the minutes, for you')} <span className='font-normal text-muted-foreground'>{list.length}</span></h2>
+          {actions.error && <p role='alert' className='m-0 text-sm text-destructive'>{actions.error}</p>}
+          <ul className='list-none p-0 m-0 flex flex-col gap-2'>
+            {list.map(s => (
+              <ActionPointRow key={s.id} s={{ ...s, forMe: false }} actions={actions} notMine>
+                <p className='m-0 text-xs text-muted-foreground'>
+                  <Link to={`/post/${s.minutesPostId}`} className='underline'>{s.meeting.title || t('the meeting')}</Link>
+                  {s.meeting.date && <> {' - '}{formatDay(s.meeting.date)}</>}
+                </p>
+              </ActionPointRow>
+            ))}
+          </ul>
+        </section>
+      )}
+      <UndoToasts items={actions.toasts} />
+    </>
   )
 }
