@@ -2,7 +2,14 @@
 
 This is the handover note. Whoever works on Agora, a person or Claude, reads it first and updates it before stopping. Keep it short and plain. Replace old facts instead of adding to a log.
 
-**Last updated:** 9 November 2026, evening (build board set up; all tasks parts, chat rooms and the Build page live on 268d66ccaf). The two "9 November" sections, "8 November" and "3-4 November" are current; older sections below are partly out of date.
+**Last updated:** 23 December 2026 (#112 live on b0449d775f). "23 December" and the two "9 November" sections are current; older sections below are partly out of date.
+
+## 23 December 2026: login check, agenda and notes, action points, Circles page, backup copy
+
+- **Live on b0449d775f** (deploy unit `agora-update-1223a`, 10:44 UTC, Guy's "go"). Pull request #112 replaced #107 to #111. Migration `20261222170000_add_agora_meeting_agenda_notes` ran. Board cards #83, #87, #88, #91 and #106 are Live. Before it, the server ran 749013ed6a (#96 chat threads, #105 room invites, live since 9 November).
+- **Checked after the deploy:** services up, no errors in the logs, logged-out pages go to `/login`, logged-out GraphQL returns nothing. NOT yet tried on the live site by a person who is logged in: the Circles page, a real meeting with agenda and notes, a guest link, the action points after a meeting.
+- **Off-server backup:** installed but OFF until `/etc/agora/offsite-backup.conf` is filled in (Guy sets the password himself). Then run `offsite-backup.sh check` and try one real upload, list and fetch.
+- **Open for Guy:** should the privacy page name the meeting notes and the kDrive copy?
 
 ## 9 November 2026: build board
 
