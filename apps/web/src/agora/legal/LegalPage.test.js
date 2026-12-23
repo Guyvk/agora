@@ -23,7 +23,7 @@ describe('Agora Terms of use and Privacy notice', () => {
     expect(screen.getByText('agoraLegal.draft')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'agoraPrivacy.title' })).toBeInTheDocument()
     expect(screen.getByText('agoraPrivacy.meetings.title')).toBeInTheDocument()
-    expect(screen.getByText('agoraPrivacy.open.12')).toBeInTheDocument()
+    expect(screen.getByText('agoraPrivacy.open.11')).toBeInTheDocument()
     expect(screen.getByText('agoraTerms.title').closest('a').getAttribute('href')).toBe('/terms')
   })
 

@@ -48,7 +48,7 @@ export const PRIVACY = build('agoraPrivacy', [
   ['what', ['p', 6]],
   ['where', ['p', 'p']],
   ['others', ['p', 5, 'p']],
-  ['meetings', ['p', 'p', 'p']],
+  ['meetings', ['p', 'p', 'p', 'p']],
   ['help', ['p']],
   ['ask', ['p', 'p', 'p']],
   ['contacts', ['p']],
@@ -60,7 +60,7 @@ export const PRIVACY = build('agoraPrivacy', [
   ['rights', ['p', 'p']],
   ['delete', ['p', 'p']],
   ['changes', ['p']]
-], 12)
+], 11)
 
 /** Every locale key the two pages use, for tests and for translators. */
 export function allKeys (page) {
