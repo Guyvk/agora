@@ -48,7 +48,7 @@ export const PRIVACY = build('agoraPrivacy', [
   ['what', ['p', 6]],
   ['where', ['p', 'p']],
   ['others', ['p', 5, 'p']],
-  ['meetings', ['p', 'p', 'p']],
+  ['meetings', ['p', 'p', 'p', 'p']],
   ['help', ['p']],
   ['ask', ['p', 'p', 'p']],
   ['contacts', ['p']],
