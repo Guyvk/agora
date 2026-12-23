@@ -222,6 +222,11 @@ Started from Hylo's `dev` branch at commit `58f7666` (10 October 2026).
 | `apps/backend/migrations/schema.sql` (tasks from minutes) | The two suggestion tables: `agora_task_suggestions` and `agora_task_suggestion_people` |
 | `apps/backend/api/models/MeetingSession.js`, `apps/backend/api/services/MeetingMinutes.js`, `apps/backend/lib/agora/library.js`, `apps/backend/lib/agora/mailer.js` (tasks from minutes) | The assistant is asked for `who` as a list, a real date and the project of each action; the open projects go into its prompt; after the minutes post is made the action points become suggested tasks (in a try block, so the minutes are never held up); two new email texts (one for add all lists several tasks) |
 | `apps/web/public/locales/*.json` (tasks from minutes) | The texts of the Action points box, "From the minutes, for you" and "Open tasks from last time", in every language (translations still to be checked) |
+| `apps/web/src/routes/PostDetail/PostDetail.js` (after a meeting) | One import and one line at the top of a meeting's page that mounts `MeetingFollowUp`: "The minutes are being written", then the action points with one-click answers and Undo |
+| `apps/web/src/routes/AuthLayoutRouter/components/GlobalNav/GlobalNav.jsx` (after a meeting) | A small number on the My tasks button: action points from minutes that wait for me |
+| `apps/backend/config/routes.js` (after a meeting) | Addresses for "I'll do it", "Dismiss the rest", Undo, the number of waiting points and what a meeting's page shows |
+| `apps/backend/api/models/MeetingSession.js` (after a meeting) | The action points are stored before the meeting is marked closed, so the meeting's page never sees minutes whose action points are still coming |
+| `apps/web/public/locales/*.json` (after a meeting) | The new texts in every language (translations still to be checked) |
 
 ## Files that are new
 
@@ -229,7 +234,7 @@ Started from Hylo's `dev` branch at commit `58f7666` (10 October 2026).
 - `apps/web/src/agora/chat/AgoraMessageList.jsx`, `apps/web/src/agora/chat/AgoraMessageList.test.js` (the chat list), `apps/web/src/agora/passwordForms.test.js` (password manager marks on the login, reset, sign-up and account forms)
 - `agora/setup-mac.sh`, `agora/setup-cloud.sh`, `AGORA-CLOUD.md`, `agora/start.sh`, `agora/tools.sh`, `agora/make-env.mjs`
 - `agora/vps/setup-server.sh`, `agora/vps/server-env.mjs`, `agora/vps/update.sh`, `agora/vps/backup.sh` (the server at Infomaniak)
-- `agora/vps/offsite-backup.sh`, `agora/vps/offsite-backup.conf.example` (an encrypted copy of the backups in object storage), `.github/workflows/agora-uptime.yml` (a warning when Agora is down)
+- `agora/vps/offsite-backup.sh`, `agora/vps/offsite-backup.conf.example`, `agora/vps/offsite-kdrive.mjs` (an encrypted copy of the backups in object storage or in kDrive; `lib/agora/kdriveCircles.js` never shows the backup folder; tests `apps/backend/test/unit/agora/offsiteBackup.test.js` with `test/setup/offsiteRedirect.js`), `.github/workflows/agora-uptime.yml` (a warning when Agora is down)
 - `agora/google-drive-login.mjs`
 - `apps/backend/scripts/agora-init-db.js`, `apps/backend/scripts/agora-drive-link.js`
 - `apps/backend/lib/agora/signup.js`, `apps/backend/api/controllers/AgoraSignupController.js`, `apps/backend/scripts/agora-allow-signup.js`, `apps/backend/test/unit/agora/signup.test.js`, `apps/backend/test/unit/agora/joinOnSignup.test.js`, `apps/backend/test/unit/agora/loggedOutJoinPage.test.js`, `apps/backend/test/unit/agora/diskUploads.test.js` (logged out gets 401), `apps/web/src/routes/GroupDetail/GroupDetailJoinAtTop.test.js`
@@ -284,6 +289,7 @@ Started from Hylo's `dev` branch at commit `58f7666` (10 October 2026).
 - `apps/backend/migrations/20261029120000_add_agora_claim_proposals.js`, `apps/web/src/agora/claim/ProposedProfileBanner.jsx`, `apps/web/src/agora/claim/ProposedProfileBanner.test.js` (propose a profile to a member)
 - `apps/backend/migrations/20261109120000_add_agora_tasks.js`, `apps/backend/lib/agora/tasks.js`, `apps/backend/api/controllers/AgoraTasksController.js`, `apps/backend/test/unit/agora/tasks.test.js` (tasks in a circle, optionally in a project: status columns, assignees, due date, comments; server only, no screen yet)
 - `apps/backend/migrations/20261110120000_add_agora_task_suggestions.js`, `apps/backend/lib/agora/minutesActions.js`, `taskSuggestions.js`, `taskNotify.js`, `tasksFromMinutes.js`, `apps/backend/scripts/agora-tasks-from-minutes.js`, `apps/backend/test/unit/agora/minutesActions.test.js`, `taskSuggestions.test.js`, `apps/web/src/agora/tasks/MinutesActionPoints.jsx`, `MinutesTasksForYou.jsx`, `OpenTasksFromLastTime.jsx`, `PostTaskBlocks.jsx`, `MinutesTasks.test.js` (tasks suggested by meeting minutes, part 4 of tasks)
+- `apps/backend/lib/agora/taskMail.js`, `apps/backend/api/services/AgoraTaskMail.js` (the "you are on a task" email waits until the time to undo has passed), `apps/backend/test/unit/agora/actionPoints.test.js`, `apps/web/src/agora/tasks/ActionPointRow.jsx`, `MeetingFollowUp.jsx`, `MeetingFollowUp.test.js`, `usePointActions.js`, `useWaitingPoints.js` (answering action points right after a meeting)
 
 ## Hylo sync of 3 November 2026
 
@@ -343,3 +349,33 @@ New files: `apps/backend/lib/agora/chatThreads.js` and its test `apps/backend/te
 - `apps/backend/api/models/post/createPost.js`: the pushes of a new post are now waited for, and a failed push is logged instead of lost, because a private room first looks up its members.
 - `apps/web/src/agora/rooms/RoomHeaderControls.jsx`: "Add people" for the room's steward, opening `AddRoomPeopleDialog.jsx`.
 - `apps/web/public/locales/*.json`: new keys `agoraRooms.addPeople*` (non-English texts written by Claude, please check).
+
+## Circles page (December 2026)
+
+- `apps/backend/api/graphql/makeSchema.js`: adds Agora's `agoraCircles` query for logged-in people (new files `api/graphql/agora/circles.js` and `circles.graphql`; who sees what is in `lib/agora/circles.js`).
+- `apps/web/src/routes/AuthLayoutRouter/AuthLayoutRouter.js`: the `circles` page inside a circle, and Hylo's circle panel (`GroupDetail`) can open over it.
+- `apps/web/src/routes/AuthLayoutRouter/components/ContextMenu/ContextMenu.jsx`: the Circles line in the menu of the 7BP Home (an import and one block).
+- `apps/web/public/locales/*.json`: the words of the Circles page (German, Spanish, French, Hindi and Portuguese written by Claude, to be checked by a native speaker).
+
+## Agenda and shared notes of meetings (December 2026)
+
+| File | What changed |
+| --- | --- |
+| `apps/web/src/components/PostCard/EventBody/EventBody.js` | An import and one line: the agenda and notes of a Meeting on its page (`MeetingPad`) |
+| `apps/backend/config/routes.js`, `apps/backend/config/policies.js` | The addresses of the agenda and the notes, one of them for guests |
+| `apps/backend/migrations/schema.sql` | The two tables `agora_meeting_agenda_points` and `agora_meeting_notes` |
+| `apps/web/public/locales/*.json` | The texts of the agenda and notes on a meeting's page (translations still to be checked) |
+
+Changed Agora files: the meeting room page, both meeting controllers, `MeetingSession.js`, `MeetingMinutes.js`, `meetingChat.js`, `meetingGuests.js`, `meetingRoom.js`.
+
+New files: `apps/backend/migrations/20261222170000_add_agora_meeting_agenda_notes.js`, `apps/backend/lib/agora/meetingPad.js`, `apps/backend/agora/meeting-room-pad.js`, `apps/backend/test/unit/agora/meetingPad.test.js`, `apps/web/src/agora/meeting/MeetingPad.jsx` and its test.
+
+## Nothing without logging in: one rule (#88)
+
+New files: `apps/backend/lib/agora/loggedOut.js` (the list of addresses that work without logging in), `apps/backend/api/hooks/agoraLoggedOut.js`, `apps/web/src/server/agoraPageGate.js`, and the tests `apps/backend/test/unit/agora/loggedOutRoutes.test.js`, `apps/backend/test/setup/agoraRealApp.js` and `apps/web/src/server/agoraPageGate.test.js`.
+
+- `apps/backend/config/http.js`: every request of someone who is not logged in is refused unless its address is on the list.
+- `apps/backend/api/graphql/makeSchema.js`: without a login there are no subscriptions, platform agreements, paid offerings, Stripe checkout, mobile app addresses or notification settings by token, and the only mutations are log in, log out, the sign-up email, the email code and the password reset. `register` (name and password) needs the login that the email code gives.
+- `apps/backend/api/controllers/CookieConsentController.js`: whose cookie choice is saved comes from the login, not from what the request says.
+- `apps/web/src/server/index.js`: pages are only given to logged-in people, except a short list; everyone else is sent to the login page. When the login check itself fails (a restart), a small page says so and reloads. index.html is only given through that check.
+- `apps/web/src/routes/NonAuthLayoutRouter/NonAuthLayoutRouter.js`: the way back after logging in (`returnToUrl`) must be a path inside Agora (new file `apps/web/src/util/insidePath.js` and its test).

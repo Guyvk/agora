@@ -347,8 +347,8 @@ async function setAssignees (trx, taskId, ids) {
   if (fresh.length) await trx('agora_task_assignees').insert(fresh)
 }
 
-/** source: { meetingSessionId, minutesPostId } when the task comes from meeting minutes (taskSuggestions.js). */
-async function create (userId, input = {}, source = {}, options = {}) {
+/** Checks what a new task may hold, and who may make it. Nothing is stored yet. */
+async function prepare (userId, input = {}) {
   const scope = await resolveScope(userId, input)
   const title = cleanTitle(input.title)
   const description = cleanDescription(input.description)
@@ -356,31 +356,41 @@ async function create (userId, input = {}, source = {}, options = {}) {
   const dueDate = cleanDueDate(input.dueDate)
   const assignees = await cleanAssignees(input.assigneeIds, scope.groupId)
   const projectId = await cleanProject(scope.projectId, scope.groupId)
+  return { groupId: scope.groupId, projectId, title, description, status, dueDate, assignees }
+}
+
+/** Stores a prepared task inside the caller's transaction and returns its id. */
+async function insert (trx, userId, prepared, source = {}) {
+  const { groupId, projectId, title, description, status, dueDate, assignees } = prepared
   const now = new Date()
-  const taskId = await knex().transaction(async trx => {
-    const position = await endOfColumn(trx, scope.groupId, status)
-    const [row] = await trx('agora_tasks').insert({
-      group_id: scope.groupId,
-      project_post_id: projectId,
-      title,
-      description,
-      status,
-      position,
-      due_date: dueDate,
-      created_by_id: userId,
-      source_meeting_session_id: source.meetingSessionId || null,
-      source_minutes_post_id: source.minutesPostId || null,
-      completed_at: status === 'done' ? now : null,
-      created_at: now,
-      updated_at: now
-    }).returning('id')
-    const id = row.id || row
-    await setAssignees(trx, id, assignees)
-    return id
-  })
+  const position = await endOfColumn(trx, groupId, status)
+  const [row] = await trx('agora_tasks').insert({
+    group_id: groupId,
+    project_post_id: projectId,
+    title,
+    description,
+    status,
+    position,
+    due_date: dueDate,
+    created_by_id: userId,
+    source_meeting_session_id: source.meetingSessionId || null,
+    source_minutes_post_id: source.minutesPostId || null,
+    completed_at: status === 'done' ? now : null,
+    created_at: now,
+    updated_at: now
+  }).returning('id')
+  const id = row.id || row
+  await setAssignees(trx, id, assignees)
+  return id
+}
+
+/** source: { meetingSessionId, minutesPostId } when the task comes from meeting minutes (taskSuggestions.js). */
+async function create (userId, input = {}, source = {}, options = {}) {
+  const prepared = await prepare(userId, input)
+  const taskId = await knex().transaction(trx => insert(trx, userId, prepared, source))
   const task = await presentOne(userId, taskId)
   // Agora: tell the people put on it (in the background; never stops the request)
-  if (options.notify !== false) TaskNotify.assigned({ task, userIds: assignees, byUserId: userId })
+  if (options.notify !== false) TaskNotify.assigned({ task, userIds: prepared.assignees, byUserId: userId })
   return task
 }
 
@@ -497,6 +507,8 @@ module.exports = {
   meta,
   get,
   create,
+  prepare,
+  insert,
   update,
   move,
   remove,

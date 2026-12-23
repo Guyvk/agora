@@ -21,6 +21,7 @@ import SignupRouter from 'routes/NonAuthLayoutRouter/Signup/SignupRouter'
 import { getLocaleFromLocalStorage, localeToFlagEmoji } from 'util/locale'
 
 import classes from './NonAuthLayoutRouter.module.scss'
+import insidePath from 'util/insidePath' // Agora
 
 const particlesStyle = {
   position: 'fixed',
@@ -40,7 +41,7 @@ export default function NonAuthLayoutRouter (props) {
   const returnToNavigationState = props.location?.state?.from
   const returnToPath = returnToNavigationState
     ? returnToNavigationState.pathname + returnToNavigationState.search
-    : returnToPathFromQueryString
+    : insidePath(returnToPathFromQueryString) // Agora: never a way out of Agora
   const locale = getLocaleFromLocalStorage()
   const localeDisplay = localeToFlagEmoji(locale)
 

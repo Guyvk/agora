@@ -6,6 +6,7 @@ import {
   isHere, memberSeen, memberLeft, postMessage, listMessages, forPage, summary
 } from '../../lib/agora/meetingChat'
 import { isMeeting } from '../../lib/agora/eventKinds'
+import { rights, agenda, changeAgenda, changeNote, notesSince, notesOfMyMeetings } from '../../lib/agora/meetingPad'
 
 /**
  * Agora meetings.
@@ -46,7 +47,8 @@ async function statusPayload (post, session, userId) {
   if (!session) return { status: 'none', lines: [] }
 
   let minutesUrl = null
-  if (session.get('minutes_post_id')) {
+  // Agora: the post is noted just before the session is closed; link to it once it is closed
+  if (session.get('minutes_post_id') && session.get('status') === 'closed') {
     const group = post.relations.groups.first()
     minutesUrl = Frontend.Route.post({ id: session.get('minutes_post_id') }, group)
   }
@@ -244,8 +246,76 @@ module.exports = {
     // Agora: a phone shows no chat for now, and asks with noChat so the messages are not fetched.
     const noChat = req.param('noChat') === true || req.param('noChat') === 'true' || req.param('noChat') === '1'
     payload.chat = noChat ? [] : forPage(await listMessages(session.id, { afterId: req.param('chatAfter') }), { userId: req.session.userId })
+    // Agora: the agenda, and the typed notes when they changed (no notes on phones, like the chat).
+    const who = await rights(req.session.userId, post, session)
+    payload.agenda = await agenda(post.id, who)
+    if (!noChat) payload.pad = await notesSince(session.id, req.param('notesStamp'), who)
     res.set('Cache-Control', 'no-store')
     res.ok(payload)
+  },
+
+  /**
+   * Agora: the agenda and the notes on the meeting's page. The agenda is for
+   * everyone who can see the meeting; the notes of each meeting only for the
+   * members who were in it, like its chat.
+   */
+  pad: async function (req, res) {
+    const post = await loadEvent(req, res)
+    if (!post) return
+    res.set('Cache-Control', 'no-store')
+    res.ok({
+      agenda: await agenda(post.id, await rights(req.session.userId, post)),
+      meetings: await notesOfMyMeetings(post.id, req.session.userId)
+    })
+  },
+
+  /**
+   * Agora: add, change, move, tick off, remove or bring back an agenda point.
+   */
+  agenda: async function (req, res) {
+    if (!fromAgoraPage(req)) return res.status(400).send({ error: 'Bad request.' })
+    const post = await loadEvent(req, res)
+    if (!post) return
+    const who = await rights(req.session.userId, post)
+    const result = await changeAgenda({
+      post,
+      who,
+      op: req.param('op'),
+      itemId: req.param('itemId'),
+      direction: req.param('direction'),
+      done: req.param('done'),
+      title: req.param('title'),
+      minutes: req.param('minutes'),
+      person: req.param('person')
+    })
+    if (result.error) return res.status(result.status).send({ error: result.error })
+    res.ok({ id: result.id, agenda: await agenda(post.id, who) })
+  },
+
+  /**
+   * Agora: add, change, remove or bring back a note, for a member who is in the meeting.
+   */
+  note: async function (req, res) {
+    if (!fromAgoraPage(req)) return res.status(400).send({ error: 'Bad request.' })
+    const post = await loadEvent(req, res)
+    if (!post) return
+    const session = await loadMySession(req, res, post)
+    if (!session) return
+    const result = await changeNote({
+      session,
+      reader: await rights(req.session.userId, post, session),
+      op: req.param('op'),
+      itemId: req.param('itemId'),
+      clientKey: req.param('clientKey'),
+      text: req.param('text'),
+      version: req.param('version')
+    })
+    if (result.error) {
+      const { status, ...body } = result
+      return res.status(status).send(body)
+    }
+    if (session.isOpen()) await memberSeen(session.id, req.session.userId)
+    res.ok(result)
   },
 
   /**
@@ -290,7 +360,7 @@ module.exports = {
     if (!session) return
     const payload = await summary(session, post)
     const group = post.relations.groups.first()
-    payload.minutesUrl = session.get('minutes_post_id')
+    payload.minutesUrl = session.get('minutes_post_id') && session.get('status') === 'closed'
       ? Frontend.Route.post({ id: session.get('minutes_post_id') }, group)
       : null
     res.set('Cache-Control', 'no-store')

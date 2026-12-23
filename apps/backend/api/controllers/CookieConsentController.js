@@ -14,9 +14,11 @@ module.exports = {
         settings,
         version,
         ip_address: ipAddress,
-        user_agent: userAgent,
-        user_id: userId
+        user_agent: userAgent
       } = req.body || req.allParams()
+      // Agora: this address needs no login, so whose choice it is comes from the
+      // session only, never from what the request says
+      const userId = req.session?.userId
 
       // Validate required fields
       if (!settings) {

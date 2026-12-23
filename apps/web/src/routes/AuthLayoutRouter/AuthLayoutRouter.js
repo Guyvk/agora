@@ -89,6 +89,7 @@ import PlaybookPage from '@/agora/playbook/PlaybookPage' // Agora: the playbook 
 import ResourcesPage from '@/agora/resources/ResourcesPage' // Agora: the Resources tab holds the circle's folders, files and library
 import AskPage from '@/agora/ask/AskPage' // Agora: the Ask tab of a circle
 import CircleTasksPage from '@/agora/tasks/CircleTasksPage' // Agora: the Tasks page of a circle, inside the app
+import CirclesPage from '@/agora/circles/CirclesPage' // Agora: the Circles page of the 7BP Home
 import MyTasksPage from '@/agora/tasks/MyTasksPage' // Agora: My tasks, across all my circles
 import FilesRedirect from '@/agora/resources/FilesRedirect' // Agora: the old Files address leads to Resources
 import BuildPage from '@/agora/buildboard/BuildPage' // Agora: the Build page of one circle, inside the app
@@ -194,7 +195,7 @@ export default function AuthLayoutRouter (props) {
   const hasDetail = useMemo(() => {
     // TODO: fix this hacky way to determine whether to open up the detail pane
     const detailRegex = /\/(group|post)\/([a-zA-Z0-9-]+)/
-    return detailRegex.test(location.pathname) && (location.pathname.includes('map/') || location.pathname.includes('groups/group'))
+    return detailRegex.test(location.pathname) && (location.pathname.includes('map/') || location.pathname.includes('groups/group') || location.pathname.includes('/circles/group/')) // Agora: the circle panel over the Circles page
   }, [location.pathname])
 
   const paramPostId = useMemo(() => {
@@ -1168,6 +1169,7 @@ export default function AuthLayoutRouter (props) {
                             <Route path='playbook' element={<PlaybookPage />} /> {/* Agora: the playbook page of a group */}
                             <Route path='ask' element={<AskPage />} /> {/* Agora: the Ask tab of a circle */}
                             <Route path='tasks' element={<CircleTasksPage />} /> {/* Agora: the Tasks page of a circle, inside the app */}
+                            <Route path='circles/*' element={<CirclesPage />} /> {/* Agora: every circle on one page */}
                             <Route path='files' element={<FilesRedirect />} /> {/* Agora: the old Files address leads to Resources */}
                             <Route path='build' element={<BuildPage />} /> {/* Agora: the Build page (GitHub board) of one circle, inside the app */}
                             <Route path='topics/:topicName/*' element={<ViewContent context='groups' />} />
@@ -1276,6 +1278,7 @@ export default function AuthLayoutRouter (props) {
                 <Route path={`/groups/:groupSlug/custom/:customViewId/${GROUP_DETAIL_MATCH}`} element={<GroupDetail context='groups' />} />
                 <Route path={`/groups/:groupSlug/groups/${GROUP_DETAIL_MATCH}`} element={<GroupDetail context='groups' />} />
                 <Route path={`/groups/:groupSlug/map/${GROUP_DETAIL_MATCH}`} element={<GroupDetail context='groups' />} />
+                <Route path={`/groups/:groupSlug/circles/${GROUP_DETAIL_MATCH}`} element={<GroupDetail context='groups' />} /> {/* Agora: Hylo's circle panel over the Circles page */}
                 <Route path={`/groups/:groupSlug/${GROUP_DETAIL_MATCH}`} element={<GroupDetail context='groups' />} />
 
                 {/* Other routes */}

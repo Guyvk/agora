@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event'
 import { AllTheProviders, render, screen, waitFor, within } from 'util/testing/reactTestingLibraryExtended'
 import MinutesActionPoints from './MinutesActionPoints'
 import MinutesTasksForYou from './MinutesTasksForYou'
+import UndoToasts from './UndoToasts'
+import usePointActions from './usePointActions'
 import OpenTasksFromLastTime from './OpenTasksFromLastTime'
 import PostTaskBlocks from './PostTaskBlocks'
 
@@ -12,7 +14,7 @@ const person = (id, name, extra = {}) => ({ id, name, avatarUrl: null, status: '
 const point = (id, extra = {}) => ({
   id, groupId: 1, groupSlug: 'g', groupName: 'G', meetingSessionId: 5, minutesPostId: 9, meeting: { title: 'Weekly', date: '2026-11-02' },
   actionIndex: id, whoText: 'Mariam', what: 'Task ' + id, dueDate: null, projectId: null, projectName: null, status: 'open', taskId: null, taskStatus: null,
-  people: [person(7, 'Mariam', { me: true })], canDecide: true, ...extra
+  people: [person(7, 'Mariam', { me: true })], canDecide: true, canTake: false, forMe: true, taskPeople: [], ...extra
 })
 const meta = { members: [{ id: 7, name: 'Mariam' }, { id: 8, name: 'Zenab' }], projects: [{ id: 3, name: 'Website' }], canManage: true }
 
@@ -50,7 +52,20 @@ describe('Action points on a minutes post', () => {
     expect(screen.queryByTestId('action-points')).toBeNull()
   })
 
-  it('adds a point as a task with the people, date and project that were chosen, then shows "Task added" with a link', async () => {
+  it('adds a point with one click, exactly as suggested', async () => {
+    const accepted = jest.fn()
+    mockServer({
+      'GET /suggestions': { isMinutes: true, canAcceptAll: false, suggestions: [point(1)] },
+      'POST /suggestions/1/accept': body => { accepted(body); return { suggestion: point(1, { status: 'accepted', taskId: 40, canDecide: false }), task: { id: 40 } } }
+    })
+    render(<MinutesActionPoints postId='9' />, wrap)
+    await userEvent.click(await screen.findByRole('button', { name: 'Add as task' }))
+    await waitFor(() => expect(accepted).toHaveBeenCalledWith({}))
+    expect(screen.queryByLabelText('Project')).toBeNull()
+    expect(global.fetch.mock.calls.some(c => String(c[0]).includes('/meta'))).toBe(false)
+  })
+
+  it('sends what was changed behind "Change", then shows "Task added" with a link', async () => {
     const accepted = jest.fn()
     mockServer({
       'GET /suggestions': { isMinutes: true, canAcceptAll: false, suggestions: [point(1)] },
@@ -60,12 +75,13 @@ describe('Action points on a minutes post', () => {
     render(<MinutesActionPoints postId='9' />, wrap)
     const row = await screen.findByTestId('action-point')
     expect(within(row).getByText('Task 1')).toBeInTheDocument()
+    await userEvent.click(within(row).getByRole('button', { name: 'Change' }))
     await waitFor(() => expect(screen.getByLabelText('Project')).toBeInTheDocument())
     await waitFor(() => expect(within(row).getByRole('option', { name: 'Website' })).toBeInTheDocument())
     await userEvent.selectOptions(within(row).getByLabelText('Add a person to Task 1'), '8')
     await userEvent.selectOptions(within(row).getByLabelText('Project'), '3')
     await userEvent.click(within(row).getByRole('button', { name: 'Add as task' }))
-    await waitFor(() => expect(accepted).toHaveBeenCalledWith({ assigneeIds: ['7', '8'], dueDate: null, projectId: '3' }))
+    await waitFor(() => expect(accepted).toHaveBeenCalledWith({ assigneeIds: ['7', '8'], projectId: '3' }))
     const added = await screen.findByTestId('task-added')
     expect(added.textContent).toContain('Task added')
     expect(added.textContent).toContain('not done yet')
@@ -141,33 +157,67 @@ describe('From the minutes, for you', () => {
     expect(screen.queryByTestId('minutes-for-you')).toBeNull()
   })
 
-  it('adds a point to my tasks and lets the server keep everyone who is named', async () => {
+  it('adds a point with the same button, and Undo takes the task away and brings the point back', async () => {
     const accepted = jest.fn()
+    const undone = jest.fn()
     const onAdded = jest.fn()
+    const onRemoved = jest.fn()
+    const done = point(1, { status: 'accepted', taskId: 60, canDecide: false, taskPeople: [person(7, 'Mariam', { me: true })] })
     mockServer({
-      'GET /suggestions/mine': { suggestions: [point(1, { people: [person(8, 'Zenab'), person(7, 'Mariam', { me: true })] }), point(2)] },
-      'POST /suggestions/1/accept': body => { accepted(body); return { suggestion: {}, task: { id: 60, title: 'Task 1' } } }
+      'GET /suggestions/mine': { suggestions: [point(1), point(2)] },
+      'POST /suggestions/1/accept': body => { accepted(body); return { suggestion: done, task: { id: 60, title: 'Task 1' } } },
+      'POST /suggestions/undo': body => { undone(body); return { suggestions: [point(1)], error: null } }
     })
-    render(<MinutesTasksForYou onAdded={onAdded} />, wrap)
-    const rows = await screen.findAllByTestId('minutes-for-you-row')
+    render(<MinutesTasksForYou onAdded={onAdded} onRemoved={onRemoved} />, wrap)
+    const rows = await screen.findAllByTestId('action-point')
     expect(rows).toHaveLength(2)
     expect(within(rows[0]).getByRole('link', { name: 'Weekly' }).getAttribute('href')).toEqual('/post/9')
-    await userEvent.click(within(rows[0]).getByRole('button', { name: 'Add to my tasks' }))
+    await userEvent.click(within(rows[0]).getByRole('button', { name: 'Add as task' }))
     await waitFor(() => expect(accepted).toHaveBeenCalledWith({}))
-    expect(onAdded).toHaveBeenCalledWith({ id: 60, title: 'Task 1' })
-    await waitFor(() => expect(screen.getAllByTestId('minutes-for-you-row')).toHaveLength(1))
+    expect(onAdded).toHaveBeenCalledWith({ id: 60, title: 'Task 1' }, done)
+    await waitFor(() => expect(screen.getAllByTestId('action-point')).toHaveLength(1))
+    await userEvent.click(screen.getByRole('button', { name: 'Undo adding Task 1' }))
+    await waitFor(() => expect(screen.getAllByTestId('action-point')).toHaveLength(2))
+    expect(undone).toHaveBeenCalledWith({ ids: [1], what: 'decision' })
+    expect(onRemoved).toHaveBeenCalledWith([60])
   })
 
-  it('takes me off with Not mine, and hides the section when the last one is gone', async () => {
-    const called = jest.fn()
+  it('takes only the undone tasks off the list when Undo of Add all is partly refused', async () => {
+    const onRemoved = jest.fn()
+    mockServer({
+      'GET /suggestions?minutesPostId=9': { isMinutes: true, canAcceptAll: true, suggestions: [point(1), point(2)] },
+      'POST /suggestions/accept-all': { suggestions: [point(1, { status: 'accepted', taskId: 61 }), point(2, { status: 'accepted', taskId: 62 })], tasks: [{ id: 61 }, { id: 62 }] },
+      'POST /suggestions/undo': { suggestions: [point(2)], error: 'The task was changed in the meantime, so it stays.' }
+    })
+    // Add all is on the meeting and minutes box; the same hook passes the removed tasks on
+    const Box = () => {
+      const actions = usePointActions({ onTaskGone: onRemoved })
+      return (
+        <>
+          <button type='button' onClick={() => actions.addAll(9)}>Add all</button>
+          <UndoToasts items={actions.toasts} />
+        </>
+      )
+    }
+    render(<Box />, wrap)
+    await userEvent.click(screen.getByRole('button', { name: 'Add all' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo add all' }))
+    await waitFor(() => expect(onRemoved).toHaveBeenCalledWith([62]))
+  })
+
+  it('takes me off with Not mine, hides the section when the last one is gone, and can be undone', async () => {
+    const undone = jest.fn()
     mockServer({
       'GET /suggestions/mine': { suggestions: [point(2)] },
-      'POST /suggestions/2/not-mine': () => { called(); return { suggestion: {} } }
+      'POST /suggestions/2/not-mine': { suggestion: point(2, { people: [person(7, 'Mariam', { me: true, status: 'declined' })], canDecide: false, forMe: false }) },
+      'POST /suggestions/undo': body => { undone(body); return { suggestions: [point(2)], error: null } }
     })
     render(<MinutesTasksForYou />, wrap)
     await userEvent.click(await screen.findByRole('button', { name: 'Not mine' }))
-    await waitFor(() => expect(called).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByTestId('minutes-for-you')).toBeNull())
+    await userEvent.click(screen.getByRole('button', { name: 'Undo not mine for Task 2' }))
+    await waitFor(() => expect(screen.getByTestId('minutes-for-you')).toBeInTheDocument())
+    expect(undone).toHaveBeenCalledWith({ ids: [2], what: 'not-mine' })
   })
 })
 

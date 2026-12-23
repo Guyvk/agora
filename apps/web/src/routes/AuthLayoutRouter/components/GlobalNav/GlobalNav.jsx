@@ -72,6 +72,7 @@ import { showCommons } from '@/agora/config' // Agora: The Commons can be switch
 import useDueFollowUps, { CONTACTS_URL } from '@/agora/useDueFollowUps' // Agora: Contacts
 import { CALENDAR_URL } from '@/agora/calendar/api' // Agora: my calendar
 import { MY_TASKS_URL } from '@/agora/tasks/api' // Agora: my tasks
+import useWaitingPoints from '@/agora/tasks/useWaitingPoints' // Agora: action points that wait for me
 import { GUIDE_URL } from '@/agora/guide/guideUrl' // Agora: the guide
 import useMainCircle, { arrangeNavGroups, ACCENT_BG, MAIN_PANEL_BG } from '@/agora/mainCircle/mainCircle' // Agora: 7BP Home look
 import MainCircleMark from '@/agora/mainCircle/MainCircleMark'
@@ -606,6 +607,7 @@ export default function GlobalNav (props) {
   const dueFollowUps = useDueFollowUps() // Agora: count on the Contacts button
   const [helpOpen, setHelpOpen] = useState(false)
   const tourSteps = useMemo(() => globalChromeTourSteps(t, { sandboxMode: isSandboxMode() }), [t])
+  const waitingPoints = useWaitingPoints(!isSandboxMode()) // Agora: the number on the My tasks button
   const { invitation: chromeTourInvitation } = useTour({
     id: GLOBAL_CHROME_TOUR_ID,
     steps: tourSteps,
@@ -1181,6 +1183,7 @@ export default function GlobalNav (props) {
             darkTile
             tooltip={t('My tasks')}
             url={MY_TASKS_URL}
+            badgeCount={waitingPoints} // Agora: action points from minutes that wait for my answer
             className={isVisible(3)}
             showTooltip={showLabels}
             dataTour='agora-my-tasks'

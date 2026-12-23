@@ -96,11 +96,11 @@ describe('Agora meeting chat: small parts', () => {
     expect(html).to.contain('noChat: !chatShown()')
   })
 
-  it('gives guests only their own calls: page, join, speech, status with chat, chat, end screen, leave', () => {
+  it('gives guests only their own calls: page, join, speech, status with chat, chat, notes, end screen, leave', () => {
     const guestRoutes = Object.keys(routes).filter(r => r.includes('/guest/'))
-    expect(guestRoutes.length).to.equal(7)
-    expect(Object.keys(MeetingGuestController).sort()).to.deep.equal(['chat', 'end', 'join', 'page', 'segment', 'status', 'summary'])
-    for (const action of ['live', 'chat', 'leave', 'summary', 'transcript', 'end']) {
+    expect(guestRoutes.length).to.equal(8)
+    expect(Object.keys(MeetingGuestController).sort()).to.deep.equal(['chat', 'end', 'join', 'notes', 'page', 'segment', 'status', 'summary'])
+    for (const action of ['live', 'chat', 'leave', 'summary', 'transcript', 'end', 'pad', 'agenda', 'note']) {
       expect(policies.MeetingController[action], action).to.equal(undefined) // so the '*': 'sessionAuth' login applies
     }
     expect(policies.MeetingController['*']).to.equal('sessionAuth')
@@ -302,13 +302,13 @@ describe('Agora meeting chat', () => {
 
     it('gives a guest the chat of their meeting, and never the notes', async () => {
       const res = await guestCall('status', guest)
-      expect(Object.keys(res.body).sort()).to.deep.equal(['chat', 'status'])
+      expect(Object.keys(res.body).sort()).to.deep.equal(['agenda', 'chat', 'pad', 'status'])
       expect(res.body.status).to.equal('open')
       expect(res.body.chat.map(m => m.text)).to.deep.equal(['The agenda is in the event <b>post</b>', 'Hello from outside'])
       expect(JSON.stringify(res.body)).not.to.contain('A secret spoken line')
       for (const m of res.body.chat) expect(Object.keys(m).sort()).to.deep.equal(['at', 'guest', 'id', 'mine', 'name', 'text'])
       const phone = await guestCall('status', guest, { query: { noChat: '1' } })
-      expect(phone.body).to.deep.equal({ status: 'open', chat: [] })
+      expect(phone.body).to.deep.equal({ status: 'open', chat: [], agenda: { canAdd: false, points: [] }, pad: undefined })
     })
 
     it('never shows a guest the chat of another meeting', async () => {

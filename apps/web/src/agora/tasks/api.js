@@ -23,6 +23,7 @@ export async function tasksApi (path, body) {
   if (!res.ok) {
     const error = new Error(data.error || 'Something went wrong. Try again in a minute.')
     error.status = res.status
+    error.data = data // more than the message, for example the action point someone else answered
     throw error
   }
   return data

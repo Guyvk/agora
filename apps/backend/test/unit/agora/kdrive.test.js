@@ -10,6 +10,9 @@
  *   DATABASE_URL=postgres://$USER@localhost:5432/agora_test yarn test test/unit/agora/kdrive.test.js
  */
 import crypto from 'crypto'
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
 import nock from 'nock'
 import { PassThrough } from 'stream'
 import Kdrive from '../../../lib/agora/kdrive'
@@ -32,7 +35,7 @@ const UPLOAD_HOST = 'https://upload.kdrive.infomaniak.com'
 const DOWNLOAD_HOST = 'https://download.kdrive.infomaniak.com'
 const TOKEN = 'pretend-kdrive-token-0123456789'
 const DRIVE = '7'
-const SETTINGS = ['ANTHROPIC_API_KEY', 'AGORA_KDRIVE_TOKEN', 'AGORA_KDRIVE_DRIVE_ID', 'AGORA_KDRIVE_ROOT_FOLDER_ID', 'AGORA_KDRIVE_MAX_UPLOAD_MB', 'PROTOCOL', 'DOMAIN']
+const SETTINGS = ['ANTHROPIC_API_KEY', 'AGORA_KDRIVE_TOKEN', 'AGORA_KDRIVE_DRIVE_ID', 'AGORA_KDRIVE_ROOT_FOLDER_ID', 'AGORA_KDRIVE_MAX_UPLOAD_MB', 'AGORA_OFFSITE_CONF', 'PROTOCOL', 'DOMAIN']
 
 /**
  * The pretend kDrive: a tree of files and folders by number, and a record of
@@ -212,6 +215,8 @@ describe('Agora files in kDrive', () => {
 
   beforeEach(() => {
     for (const name of SETTINGS) delete process.env[name]
+    // Never the settings file of a server on this computer
+    process.env.AGORA_OFFSITE_CONF = '/nonexistent/offsite-backup.conf'
     process.env.AGORA_KDRIVE_TOKEN = TOKEN
     process.env.AGORA_KDRIVE_DRIVE_ID = DRIVE
     process.env.AGORA_KDRIVE_ROOT_FOLDER_ID = '100'
@@ -1005,6 +1010,40 @@ describe('Agora files in kDrive', () => {
       const res = await call('list', { userId: member.id })
       expect(res.statusCode).to.equal(503)
       expect(JSON.stringify(res.body)).to.not.include(TOKEN)
+    })
+
+    describe('the off-server backup folder', () => {
+      let conf
+
+      afterEach(() => fs.rmSync(conf, { force: true }))
+
+      // As if someone moved the backup folder into the circle's folder in kDrive.
+      it('is never shown or opened, even when it ends up inside a circle\'s folder', async () => {
+        const first = await call('list', { userId: steward.id })
+        const circleFolder = Number(first.body.folder.id)
+        state.tree[700] = { name: 'Agora backups', type: 'dir', parent: circleFolder }
+        state.tree[701] = { name: 'agora-offsite-2026-12-22-023000-full.tar.gpg', type: 'file', parent: 700, contents: 'scrambled' }
+        conf = path.join(os.tmpdir(), `agora-offsite-conf-${process.pid}`)
+        fs.writeFileSync(conf, 'OFFSITE_TARGET=kdrive\n OFFSITE_KDRIVE_FOLDER_ID="700"\r\n')
+        process.env.AGORA_OFFSITE_CONF = conf
+
+        // also for a steward, who may otherwise change everything
+        for (const user of [member, steward]) {
+          const listing = await call('list', { userId: user.id })
+          expect(listing.body.items.map(i => i.id)).to.not.include('700')
+          for (const folder of ['700', '701']) {
+            expect((await call('list', { userId: user.id, query: { folder } })).statusCode).to.equal(404)
+          }
+          expect((await download({ userId: user.id, query: { file: '701' } })).res.statusCode).to.equal(404)
+        }
+        expect((await upload(steward.id, { folder: '700' })).statusCode).to.equal(404)
+        for (const item of ['700', '701']) {
+          expect((await call('remove', { userId: steward.id, body: { item } })).statusCode).to.equal(404)
+          expect((await call('rename', { userId: steward.id, body: { item, name: 'x' } })).statusCode).to.equal(404)
+        }
+        expect(state.tree[700].status).to.not.equal('trashed')
+        expect(state.tree[701].status).to.not.equal('trashed')
+      })
     })
 
     describe('the minutes', () => {

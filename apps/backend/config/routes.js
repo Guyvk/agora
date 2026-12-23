@@ -96,6 +96,10 @@ module.exports.routes = {
   'POST   /noo/meeting/:postId/chat':                     'MeetingController.chat',
   'POST   /noo/meeting/:postId/leave':                    'MeetingController.leave',
   'GET    /noo/meeting/:postId/summary':                  'MeetingController.summary',
+  // Agora: the agenda and the shared notes of a meeting
+  'GET    /noo/meeting/:postId/pad':                      'MeetingController.pad',
+  'POST   /noo/meeting/:postId/agenda':                   'MeetingController.agenda',
+  'POST   /noo/meeting/:postId/note':                     'MeetingController.note',
   // Agora: guest links. Making and closing one is for members (MeetingController);
   // the guest's own room and calls need no login (MeetingGuestController)
   'GET    /noo/meeting/:postId/guest-link':               'MeetingController.guestLink',
@@ -106,6 +110,7 @@ module.exports.routes = {
   'POST   /noo/meeting/:postId/guest/:token/segment':     'MeetingGuestController.segment',
   'GET    /noo/meeting/:postId/guest/:token/status':      'MeetingGuestController.status',
   'POST   /noo/meeting/:postId/guest/:token/chat':        'MeetingGuestController.chat',
+  'POST   /noo/meeting/:postId/guest/:token/notes':       'MeetingGuestController.notes', // Agora: the guest's own notes
   'GET    /noo/meeting/:postId/guest/:token/summary':     'MeetingGuestController.summary',
   'POST   /noo/meeting/:postId/guest/:token/end':         'MeetingGuestController.end',
 
@@ -168,6 +173,11 @@ module.exports.routes = {
   'GET    /noo/agora/tasks/api/suggestions/mine':         'AgoraTasksController.suggestionsMine',
   'GET    /noo/agora/tasks/api/suggestions/last-time':    'AgoraTasksController.openFromLastTime',
   'POST   /noo/agora/tasks/api/suggestions/accept-all':   'AgoraTasksController.acceptAll',
+  'GET    /noo/agora/tasks/api/suggestions/mine/count':   'AgoraTasksController.suggestionsCount',
+  'GET    /noo/agora/tasks/api/suggestions/meeting':      'AgoraTasksController.meetingState',
+  'POST   /noo/agora/tasks/api/suggestions/dismiss-rest': 'AgoraTasksController.dismissRest',
+  'POST   /noo/agora/tasks/api/suggestions/undo':         'AgoraTasksController.undoSuggestions',
+  'POST   /noo/agora/tasks/api/suggestions/:id/take':     'AgoraTasksController.takeSuggestion',
   'POST   /noo/agora/tasks/api/suggestions/:id/accept':   'AgoraTasksController.acceptSuggestion',
   'POST   /noo/agora/tasks/api/suggestions/:id/dismiss':  'AgoraTasksController.dismissSuggestion',
   'POST   /noo/agora/tasks/api/suggestions/:id/not-mine': 'AgoraTasksController.notMine',

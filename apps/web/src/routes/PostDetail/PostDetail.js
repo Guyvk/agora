@@ -30,6 +30,7 @@ import PostDetailSkeleton from './PostDetailSkeleton'
 import PeopleInfo from 'components/PostCard/PeopleInfo'
 import ProjectContributions from './ProjectContributions'
 import TasksPanel from '@/agora/tasks/TasksPanel'
+import MeetingFollowUp from '@/agora/tasks/MeetingFollowUp' // Agora: minutes and action points of the meeting that just ended
 import PostTaskBlocks from '@/agora/tasks/PostTaskBlocks' // Agora: action points of minutes, open tasks from last time
 import PostPeopleDialog from 'components/PostPeopleDialog'
 import useRouteParams from 'hooks/useRouteParams'
@@ -625,6 +626,7 @@ const PostDetail = forwardRef(function PostDetail (props, forwardedRef) {
           {/* Cover at the card level so it centers against the whole post
               content (attachments + body), not just the text block */}
           {flagObscured && <FlagCover post={post} onView={() => setFlagRevealed(true)} />}
+          {isEvent && currentUser && <MeetingFollowUp postId={post.id} />}{/* Agora: after the call */}
           {post.attachments && post.attachments.length > 0 && (
             <CardImageAttachments attachments={post.attachments} isFlagged={flagObscured} />
           )}

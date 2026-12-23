@@ -7,6 +7,7 @@ import {
 } from '../../lib/agora/meetingGuests'
 import { isMeeting } from '../../lib/agora/eventKinds'
 import { guestSeen, postMessage, listMessages, forPage, summary } from '../../lib/agora/meetingChat'
+import { agenda, changeNote, notesSince } from '../../lib/agora/meetingPad'
 
 /**
  * Agora: the meeting room for guests, people without an Agora account.
@@ -16,14 +17,16 @@ import { guestSeen, postMessage, listMessages, forPage, summary } from '../../li
  *   POST /noo/meeting/<event id>/guest/<secret>/segment  one piece of the guest's own speech
  *   GET  /noo/meeting/<event id>/guest/<secret>/status   is the meeting still going? and the new chat messages
  *   POST /noo/meeting/<event id>/guest/<secret>/chat     one chat message by the guest
+ *   POST /noo/meeting/<event id>/guest/<secret>/notes    add, change or remove one of the guest's own notes
  *   GET  /noo/meeting/<event id>/guest/<secret>/summary  the overview on the end screen
  *   POST /noo/meeting/<event id>/guest/<secret>/end      the guest leaves (the meeting goes on)
  *
  * None of these needs an Agora login. Each one checks the link's secret,
  * and every call after joining also checks the guest's own secret (headers
  * X-Agora-Guest-Id and X-Agora-Guest-Key). Calls are counted per address.
- * There is no way for a guest to read the notes or end the meeting. The chat
- * and the end screen only show the meeting the guest is in.
+ * There is no way for a guest to read the speech transcript or end the meeting.
+ * The chat, the typed notes, the agenda (to read) and the end screen only show
+ * the meeting the guest is in.
  * See lib/agora/meetingGuests.js and README-AGORA.md, "Guests in a meeting".
  */
 
@@ -229,7 +232,37 @@ module.exports = {
     if (session.isOpen()) await guestSeen(guest.id)
     // A phone shows no chat for now, and asks with noChat=1 so the messages are not fetched.
     const chat = req.query.noChat === '1' ? [] : forPage(await listMessages(session.id, { afterId: req.query.chatAfter }), { guestId: guest.id })
-    res.ok({ status: session.get('status'), chat })
+    // Agora: the agenda to read, and the typed notes when they changed (no notes on phones, like the chat).
+    const pad = req.query.noChat === '1' ? undefined : await notesSince(session.id, req.query.notesStamp, { guestId: guest.id })
+    res.ok({ status: session.get('status'), chat, agenda: await agenda(found.post.id), pad })
+  },
+
+  /**
+   * One change to the guest's own notes, in the meeting they are in.
+   */
+  notes: async function (req, res) {
+    if (!fromAgoraPage(req)) return res.status(400).send({ error: 'Bad request.' })
+    if (!withinLimits(req, res, 'notes', `guest-${req.headers['x-agora-guest-id']}`)) return
+    const found = await loadGuest(req, res)
+    if (!found) return
+    const { guest, session } = found
+    if (guest.left_at) return res.status(403).send({ error: 'Join the meeting again from the guest link.' })
+
+    const result = await changeNote({
+      session,
+      reader: { guestId: String(guest.id) },
+      op: req.param('op'),
+      itemId: req.param('itemId'),
+      clientKey: req.param('clientKey'),
+      text: req.param('text'),
+      version: req.param('version')
+    })
+    if (result.error) {
+      const { status, ...body } = result
+      return res.status(status).send(body)
+    }
+    if (session.isOpen()) await guestSeen(guest.id)
+    res.ok(result)
   },
 
   /**

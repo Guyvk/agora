@@ -12,11 +12,14 @@ const MAX_SEGMENT_MS = 120000
 const MAX_SEGMENTS_PER_PERSON = 3000
 
 const ROOM_TEMPLATE_PATH = path.join(__dirname, '..', '..', 'agora', 'meeting-room.html')
+// Agora: the agenda and notes panels have their own file, put into the page as it is read
+const PAD_SCRIPT_PATH = path.join(__dirname, '..', '..', 'agora', 'meeting-room-pad.js')
 let roomTemplate = null
 
 function loadRoomTemplate () {
   if (!roomTemplate || process.env.NODE_ENV === 'development') {
-    roomTemplate = fs.readFileSync(ROOM_TEMPLATE_PATH, 'utf8')
+    const padScript = fs.readFileSync(PAD_SCRIPT_PATH, 'utf8')
+    roomTemplate = fs.readFileSync(ROOM_TEMPLATE_PATH, 'utf8').replace('/* __AGORA_PAD__ */', () => padScript)
   }
   return roomTemplate
 }
